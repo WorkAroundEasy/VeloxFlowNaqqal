@@ -1,0 +1,29 @@
+name: build-windows
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract source
+        shell: pwsh
+        run: Expand-Archive -Path naql-source-phase1.zip -DestinationPath src -Force
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Build
+        working-directory: src
+        run: cargo build --release --target x86_64-pc-windows-msvc -p naql
+      - name: Size and hash
+        shell: pwsh
+        working-directory: src
+        run: |
+          $exe = "target/x86_64-pc-windows-msvc/release/Naql.exe"
+          $i = Get-Item $exe
+          "SIZE_BYTES=" + $i.Length
+          "MD5=" + (Get-FileHash $exe -Algorithm MD5).Hash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Naql-windows-x64
+          path: src/target/x86_64-pc-windows-msvc/release/Naql.exe
