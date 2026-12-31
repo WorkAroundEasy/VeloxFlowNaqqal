@@ -9,7 +9,7 @@
 <body>
   <!-- الوضع الكامل -->
   <div id="full-view" class="app-shell">
-  <!-- شريط العنوان المخصص للسحب والتحكم -->
+    <!-- شريط العنوان المخصص للسحب والتحكم -->
     <div class="custom-titlebar" id="custom-titlebar">
       <div class="titlebar-brand">
         <span class="compact-dot"></span>
@@ -17,30 +17,31 @@
       </div>
       <div class="titlebar-actions">
         <button id="win-min" class="win-btn" title="Minimize">─</button>
+        <button id="win-max" class="win-btn" title="Maximize">□</button>
         <button id="win-close" class="win-btn win-close" title="Close">✕</button>
       </div>
     </div>
+
     <!-- الشريط العلوي -->
-	
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo" title="نَقَّال — Velox Flow">
           <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="vfTeal" x1="4" y1="6" x2="36" y2="34" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#0f766e"/>
-                <stop offset="55%" stop-color="#14b8a6"/>
-                <stop offset="100%" stop-color="#22d3ee"/>
+                <stop offset="0%" stop-color="#1e4fc2"/>
+                <stop offset="55%" stop-color="#306fec"/>
+                <stop offset="100%" stop-color="#0ea9d6"/>
               </linearGradient>
               <linearGradient id="vfArrow" x1="14" y1="28" x2="36" y2="6" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#2dd4bf"/>
-                <stop offset="100%" stop-color="#38bdf8"/>
+                <stop offset="0%" stop-color="#0ea9d6"/>
+                <stop offset="100%" stop-color="#22d3ee"/>
               </linearGradient>
             </defs>
-            <path d="M5 10.5C5 8.567 6.567 7 8.5 7H15.2C16.2 7 17.15 7.45 17.78 8.23L19.5 10.3H31.5C33.433 10.3 35 11.867 35 13.8V16.2L21.2 31.8C20.2 32.9 18.45 32.85 17.55 31.7L6.3 17.2C5.45 16.1 5 14.75 5 13.35V10.5Z" fill="#0d3b38"/>
+            <path d="M5 10.5C5 8.567 6.567 7 8.5 7H15.2C16.2 7 17.15 7.45 17.78 8.23L19.5 10.3H31.5C33.433 10.3 35 11.867 35 13.8V16.2L21.2 31.8C20.2 32.9 18.45 32.85 17.55 31.7L6.3 17.2C5.45 16.1 5 14.75 5 13.35V10.5Z" fill="#10294b"/>
             <path d="M5.5 13.5L16.2 30.8C17.1 32.25 19.2 32.3 20.15 30.9L25.5 23L19.2 25.2L12.6 14.8C11.9 13.7 10.7 13 9.4 13H6.2C5.6 13 5.2 13.1 5.5 13.5Z" fill="url(#vfTeal)"/>
             <path d="M18.6 31.2L33.8 11.8L35.8 14.2L37.2 6.8L29.6 8.5L31.7 10.2L17.4 27.6L18.6 31.2Z" fill="url(#vfArrow)"/>
-            <path d="M21.5 31.5L32.8 18.8L25.8 31.5H21.5Z" fill="#14b8a6" opacity="0.85"/>
+            <path d="M21.5 31.5L32.8 18.8L25.8 31.5H21.5Z" fill="#0ea9d6" opacity="0.88"/>
           </svg>
         </div>
         <div class="brand-text">
@@ -50,22 +51,8 @@
       </div>
 
       <div class="topbar-controls">
-        <select id="conflict-select" class="compact-select" title="Conflict Policy">
-          <option value="ask" data-i18n="confAsk">التعارض: سؤال</option>
-          <option value="overwrite" data-i18n="confOverwrite">التعارض: استبدال</option>
-          <option value="rename" data-i18n="confRename">التعارض: إعادة تسمية</option>
-          <option value="skip" data-i18n="confSkip">التعارض: تخطي</option>
-        </select>
-
-        <select id="error-select" class="compact-select" title="Action on Error">
-          <option value="ask" data-i18n="errAsk">الخطأ: سؤال</option>
-          <option value="retry" data-i18n="errRetry">الخطأ: إعادة (3×)</option>
-          <option value="move_to_end" data-i18n="errEnd">الخطأ: نقل للنهاية</option>
-          <option value="skip" data-i18n="errSkip">الخطأ: تخطي</option>
-          <option value="abort" data-i18n="errAbort">الخطأ: إيقاف</option>
-        </select>
-
-        <div class="segmented-control">
+        <div class="segmented-control" id="mode-segmented">
+          <div class="seg-slider" id="mode-seg-slider"></div>
           <label>
             <input type="radio" name="mode" value="copy" checked />
             <span><em data-i18n="copy">نسخ</em></span>
@@ -74,11 +61,19 @@
             <input type="radio" name="mode" value="move" />
             <span><em data-i18n="move">نقل</em></span>
           </label>
+          <label title="Copy Folders Structure Only">
+            <input type="radio" name="mode" value="structure" />
+            <span style="white-space:nowrap;"><em data-i18n="structureOnly">هيكل فقط</em></span>
+          </label>
         </div>
 
         <button id="btn-compact-enter" class="btn-icon-text" title="Compact View">
           <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           <span data-i18n="compactBtn">مصغر</span>
+        </button>
+
+        <button id="btn-history" class="btn-icon-only" title="History">
+          <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
         </button>
 
         <button id="btn-settings" class="btn-icon-only" title="Settings">
@@ -119,10 +114,11 @@
       </div>
 
       <div class="dest-box">
-        <div class="input-icon-wrap">
+        <div class="input-icon-wrap dest-input-wrap" id="dest-input-wrap">
           <svg class="ic-sm accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           <input type="text" id="dest-input" readonly data-i18n-placeholder="destPlaceholder" placeholder="اختر مجلد الوجهة الافتراضية..." />
           <span id="dest-free-badge" class="free-badge hidden"></span>
+          <span id="dest-edit-tooltip" class="vf-tooltip tooltip-bottom" data-i18n="destEditTooltip">دبل كليك لتعديل المسار يدوياً</span>
         </div>
         <button id="btn-dest" class="btn-secondary" data-i18n="browse">الوجهة</button>
       </div>
@@ -137,6 +133,12 @@
         </div>
 
         <div class="panel-header-right">
+          <button id="btn-filters" class="btn-mini btn-filters" type="button">
+            <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span data-i18n="filtersBtn">فلاتر</span>
+            <span id="filters-active-dot" class="filters-dot hidden">0</span>
+          </button>
+
           <select id="filter-select" class="compact-select" title="Filter Items">
             <option value="all" data-i18n="filterAll">عرض: الكل</option>
             <option value="checked" data-i18n="filterChecked">المحدد فقط</option>
@@ -253,48 +255,103 @@
         <div class="stat-pill"><span data-i18n="eta">المتبقي</span><strong id="stat-eta">--:--</strong></div>
         <div class="stat-pill"><span data-i18n="elapsed">المستغرق</span><strong id="stat-elapsed">00:00</strong></div>
       </div>
-    </section>
 
-    <!-- الشريط السفلي -->
-    <footer class="bottom-bar">
-      <div class="post-left">
-        <span class="bar-label" data-i18n="afterComplete">بعد الاكتمال:</span>
-        <select id="post-action-select" class="compact-select">
-          <option value="none" data-i18n="actNone">لا شيء</option>
-          <option value="run_preset" data-i18n="actPreset">تشغيل قائمة (.velox)</option>
-          <option value="open_file" data-i18n="actOpenFile">فتح ملف محدد</option>
-          <option value="lock" data-i18n="actLock">قفل الشاشة</option>
-          <option value="sleep" data-i18n="actSleep">وضع السكون (Sleep)</option>
-          <option value="shutdown" data-i18n="actShutdown">إيقاف التشغيل (5ث)</option>
-        </select>
+      <div class="post-strip">
+        <div class="post-left">
+          <span class="bar-label" data-i18n="afterComplete">بعد الاكتمال:</span>
+          <select id="post-action-select" class="compact-select">
+            <option value="none" data-i18n="actNone">لا شيء</option>
+            <option value="run_preset" data-i18n="actPreset">تشغيل قائمة (.velox)</option>
+            <option value="open_file" data-i18n="actOpenFile">فتح ملف محدد</option>
+            <option value="lock" data-i18n="actLock">قفل الشاشة</option>
+            <option value="sleep" data-i18n="actSleep">وضع السكون (Sleep)</option>
+            <option value="shutdown" data-i18n="actShutdown">إيقاف التشغيل (5ث)</option>
+          </select>
 
-        <div id="post-preset-box" class="post-file-box hidden">
-          <input type="text" id="post-preset-input" readonly placeholder=".velox" />
-          <button id="btn-post-preset" class="btn-mini" data-i18n="browseFile">اختيار</button>
+          <div id="post-preset-box" class="post-file-box hidden">
+            <input type="text" id="post-preset-input" readonly placeholder=".velox" />
+            <button id="btn-post-preset" class="btn-mini" data-i18n="browseFile">اختيار</button>
+          </div>
+
+          <div id="post-file-box" class="post-file-box hidden">
+            <input type="text" id="post-file-input" readonly placeholder="..." />
+            <button id="btn-post-file" class="btn-mini" data-i18n="browseFile">اختيار</button>
+          </div>
         </div>
 
-        <div id="post-file-box" class="post-file-box hidden">
-          <input type="text" id="post-file-input" readonly placeholder="..." />
-          <button id="btn-post-file" class="btn-mini" data-i18n="browseFile">اختيار</button>
+        <div class="power-controls">
+          <div class="mini-control-pill" title="Speed Limit">
+            <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+            <select id="speed-limit-select" class="mini-inline-select">
+              <option value="0" data-i18n="speedUnlimited">السرعة: بلا حد</option>
+              <option value="5">5 MB/s</option>
+              <option value="10">10 MB/s</option>
+              <option value="25">25 MB/s</option>
+              <option value="50">50 MB/s</option>
+              <option value="100">100 MB/s</option>
+              <option value="250">250 MB/s</option>
+            </select>
+          </div>
+
+          <div class="mini-control-pill" title="Checksum Verification">
+            <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            <select id="verify-mode-select" class="mini-inline-select">
+              <option value="none" data-i18n="verifyOff">تحقق: بدون</option>
+              <option value="crc32" data-i18n="verifyCrc">تحقق: CRC32</option>
+              <option value="sha256" data-i18n="verifySha">تحقق: SHA-256</option>
+            </select>
+          </div>
+
+          <button id="btn-open-report" class="btn-secondary btn-mini accent-btn hidden" title="View Transfer Report">
+          <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span data-i18n="reportBtn">التقرير</span>
+          <span id="report-issues-dot" class="issues-dot hidden">0</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- الشريط السفلي الموزون (سياسات التنفيذ | التشغيل والإيقاف في المنتصف | الإلغاء في النهاية) -->
+    <footer class="bottom-bar action-bar-3col">
+      <div class="bottom-policies">
+        <div class="policy-field" title="Conflict Policy">
+          <svg class="ic-xs policy-ic-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <select id="conflict-select" class="policy-select">
+            <option value="ask" data-i18n="confAsk">التعارض: سؤال</option>
+            <option value="overwrite" data-i18n="confOverwrite">التعارض: استبدال</option>
+            <option value="rename" data-i18n="confRename">التعارض: إعادة تسمية</option>
+            <option value="skip" data-i18n="confSkip">التعارض: تخطي</option>
+          </select>
+        </div>
+
+        <div class="policy-field" title="Action on Error">
+          <svg class="ic-xs policy-ic-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <select id="error-select" class="policy-select">
+            <option value="ask" data-i18n="errAsk">الخطأ: سؤال</option>
+            <option value="retry" data-i18n="errRetry">الخطأ: إعادة (3×)</option>
+            <option value="move_to_end" data-i18n="errEnd">الخطأ: نقل للنهاية</option>
+            <option value="skip" data-i18n="errSkip">الخطأ: تخطي</option>
+            <option value="abort" data-i18n="errAbort">الخطأ: إيقاف</option>
+          </select>
         </div>
       </div>
 
-      <div class="footer-actions">
-        <button id="btn-open-report" class="btn-secondary hidden" title="View Transfer Report">
-          <svg class="ic-sm accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span data-i18n="reportBtn">التقرير</span>
-          <span id="report-issues-dot" class="issues-dot hidden">0</span>
-        </button>
+      <div class="bottom-center-controls">
+        <div class="pause-btn-wrap">
+          <button id="btn-pause" class="btn-pause-icon" disabled aria-label="Pause">
+            <svg id="pause-icon-svg" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></svg>
+          </button>
+          <span id="pause-tooltip" class="vf-tooltip tooltip-top" data-i18n="pause">إيقاف مؤقت</span>
+        </div>
 
-        <button id="btn-start" class="btn-primary">
+        <button id="btn-start" class="btn-primary btn-start-wide">
           <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
           <span data-i18n="start">بدء النقل</span>
         </button>
-        <button id="btn-pause" class="btn-secondary" disabled>
-          <svg class="ic-sm" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-          <span id="pause-label" data-i18n="pause">إيقاف مؤقت</span>
-        </button>
-        <button id="btn-cancel" class="btn-danger" disabled>
+      </div>
+
+      <div class="bottom-end-controls">
+        <button id="btn-cancel" class="btn-danger btn-cancel-end" disabled>
           <svg class="ic-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           <span data-i18n="cancel">إلغاء</span>
         </button>
@@ -310,7 +367,7 @@
         <strong data-i18n="appTitle">نَقَّال</strong>
         <span id="cmp-file-name" class="file-name-ellipsis muted-text">—</span>
       </div>
-<div class="compact-top-btns">
+      <div class="compact-top-btns">
         <button id="btn-pin-top" class="btn-mini" title="Always on Top">📌</button>
         <button id="btn-compact-exit" class="btn-mini accent-btn">
           <svg class="ic-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -374,6 +431,11 @@
   <!-- قائمة كليك يمين -->
   <div id="context-menu" class="context-menu hidden">
     <div id="ctx-header" class="ctx-header"></div>
+    <button class="ctx-item" id="ctx-copy-path">
+      <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span id="ctx-copy-path-label" data-i18n="ctxCopySrcPath">نسخ مسار المصدر</span>
+    </button>
+    <div class="ctx-sep"></div>
     <button class="ctx-item" id="ctx-set-dest">
       <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
       <span data-i18n="ctxSetDest">تغيير الوجهة للمحدد...</span>
@@ -390,6 +452,23 @@
       <svg class="ic-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
       <span data-i18n="ctxRemove">حذف المحدد من القائمة</span>
     </button>
+    <div id="ctx-tree-group" class="ctx-submenu-wrap hidden">
+      <div class="ctx-sep"></div>
+      <button class="ctx-item ctx-has-sub" id="ctx-tree-trigger" type="button">
+        <span class="ctx-item-left">
+          <svg class="ic-xs accent-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h6"/><path d="M3 12h12"/><path d="M3 18h18"/></svg>
+          <span data-i18n="ctxTreeMenu">العرض الشجري</span>
+        </span>
+        <span class="ctx-sub-arrow">▸</span>
+      </button>
+      <div id="ctx-tree-submenu" class="ctx-submenu">
+        <button class="ctx-item" id="ctx-expand-sub"><span data-i18n="ctxExpandSub">توسيع المجلدات الفرعية</span></button>
+        <button class="ctx-item" id="ctx-collapse-sub"><span data-i18n="ctxCollapseSub">طي المجلدات الفرعية</span></button>
+        <div class="ctx-sep" id="ctx-tree-sub-sep"></div>
+        <button class="ctx-item" id="ctx-expand-all"><span data-i18n="ctxExpandAll">توسيع الكل</span></button>
+        <button class="ctx-item" id="ctx-collapse-all"><span data-i18n="ctxCollapseAll">طي الكل</span></button>
+      </div>
+    </div>
   </div>
 
   <!-- نافذة عن البرنامج (About) -->
@@ -399,23 +478,23 @@
         <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:38px; height:38px;">
           <defs>
             <linearGradient id="vfTealAb" x1="4" y1="6" x2="36" y2="34" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#0f766e"/>
-              <stop offset="55%" stop-color="#14b8a6"/>
-              <stop offset="100%" stop-color="#22d3ee"/>
+              <stop offset="0%" stop-color="#1e4fc2"/>
+              <stop offset="55%" stop-color="#306fec"/>
+              <stop offset="100%" stop-color="#0ea9d6"/>
             </linearGradient>
             <linearGradient id="vfArrowAb" x1="14" y1="28" x2="36" y2="6" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#2dd4bf"/>
-              <stop offset="100%" stop-color="#38bdf8"/>
+              <stop offset="0%" stop-color="#0ea9d6"/>
+              <stop offset="100%" stop-color="#22d3ee"/>
             </linearGradient>
           </defs>
-          <path d="M5 10.5C5 8.567 6.567 7 8.5 7H15.2C16.2 7 17.15 7.45 17.78 8.23L19.5 10.3H31.5C33.433 10.3 35 11.867 35 13.8V16.2L21.2 31.8C20.2 32.9 18.45 32.85 17.55 31.7L6.3 17.2C5.45 16.1 5 14.75 5 13.35V10.5Z" fill="#0d3b38"/>
+          <path d="M5 10.5C5 8.567 6.567 7 8.5 7H15.2C16.2 7 17.15 7.45 17.78 8.23L19.5 10.3H31.5C33.433 10.3 35 11.867 35 13.8V16.2L21.2 31.8C20.2 32.9 18.45 32.85 17.55 31.7L6.3 17.2C5.45 16.1 5 14.75 5 13.35V10.5Z" fill="#10294b"/>
           <path d="M5.5 13.5L16.2 30.8C17.1 32.25 19.2 32.3 20.15 30.9L25.5 23L19.2 25.2L12.6 14.8C11.9 13.7 10.7 13 9.4 13H6.2C5.6 13 5.2 13.1 5.5 13.5Z" fill="url(#vfTealAb)"/>
           <path d="M18.6 31.2L33.8 11.8L35.8 14.2L37.2 6.8L29.6 8.5L31.7 10.2L17.4 27.6L18.6 31.2Z" fill="url(#vfArrowAb)"/>
-          <path d="M21.5 31.5L32.8 18.8L25.8 31.5H21.5Z" fill="#14b8a6" opacity="0.85"/>
+          <path d="M21.5 31.5L32.8 18.8L25.8 31.5H21.5Z" fill="#0ea9d6" opacity="0.88"/>
         </svg>
       </div>
       <h3 class="teal-heading" style="margin:0 0 2px; font-size:1.05rem;">نَقَّال — Velox Flow</h3>
-      <div class="muted-text" style="font-size:0.72rem; margin-bottom:10px;">v1.0.0 • WorkArounD</div>
+      <div class="muted-text" style="font-size:0.72rem; margin-bottom:10px;">v1.3.0 • WorkArounD</div>
       <p data-i18n="aboutDesc" style="font-size:0.78rem; line-height:1.55; margin:0 0 12px; color:var(--text); opacity:0.9;">
         مدير نقل ونسخ ملفات سريع وخفيف للويندوز، مبني بـ Rust و Tauri، بيدعم قوائم النقل المخصصة، النقل اللحظي، والتقارير التفصيلية.
       </p>
@@ -442,7 +521,7 @@
       <div class="settings-list" style="max-height:62vh; overflow-y:auto; padding-inline-end:4px;">
         <div class="setting-row">
           <span data-i18n="setLang">لغة الواجهة</span>
-<select id="set-lang-select" class="compact-select">
+          <select id="set-lang-select" class="compact-select">
             <option value="ar">العربية</option>
             <option value="en">English</option>
             <option value="fr">Français</option>
@@ -481,6 +560,10 @@
         <div class="setting-row">
           <span data-i18n="setPaste">اعتراض Ctrl+V في الويندوز (Replace Copier)</span>
           <input type="checkbox" id="set-paste-chk" />
+        </div>
+        <div class="setting-row">
+          <span data-i18n="setSafeFlush">مزامنة آمنة للقرص بعد كل ملف (Safe Flush — للفلاشات)</span>
+          <input type="checkbox" id="set-safe-flush-chk" />
         </div>
         <div class="setting-row">
           <span data-i18n="setStartup">التشغيل مع الويندوز (Run at Startup)</span>
@@ -540,6 +623,10 @@
       <div class="report-top">
         <h3 class="teal-heading" style="margin:0;" data-i18n="reportTitle">تقرير النقل (الأخطاء والتعارضات)</h3>
         <div class="report-tabs">
+          <button id="tab-transferred" class="tab-btn">
+            <span data-i18n="tabTransferred">المنقولة</span>
+            <span id="badge-tr-count" class="tab-badge ok">0</span>
+          </button>
           <button id="tab-errors" class="tab-btn active">
             <span data-i18n="tabErrors">الأخطاء</span>
             <span id="badge-err-count" class="tab-badge err">0</span>
@@ -552,6 +639,39 @@
       </div>
 
       <div id="report-auto-saved-note" class="auto-saved-note hidden"></div>
+
+      <div id="pane-transferred" class="report-transferred-pane hidden">
+        <div class="report-subbar">
+          <div class="search-box" style="width:180px;">
+            <svg class="ic-xs muted-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="rep-search-input" data-i18n-placeholder="searchPlaceholder" placeholder="بحث..." />
+          </div>
+          <select id="rep-status-filter" class="compact-select">
+            <option value="all" data-i18n="filterAll">عرض: الكل</option>
+            <option value="done" data-i18n="statusDone">تم النقل</option>
+            <option value="skipped" data-i18n="statusSkipped">تم التخطي</option>
+            <option value="error" data-i18n="statusError">خطأ</option>
+          </select>
+          <label class="checkbox-pill">
+            <input type="checkbox" id="rep-tree-chk" checked />
+            <span data-i18n="treeMode">عرض شجري</span>
+          </label>
+        </div>
+        <div id="rep-tr-wrap" class="report-table-wrap">
+          <table class="report-table rep-tr-table">
+            <thead>
+              <tr>
+                <th style="width:210px;" data-i18n="colName">الاسم</th>
+                <th style="width:190px;" data-i18n="colSource">المصدر</th>
+                <th style="width:190px;" data-i18n="colDest">الوجهة</th>
+                <th style="width:74px;" data-i18n="colSize">الحجم</th>
+                <th style="width:82px;" data-i18n="colStatus">الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="tr-log-tbody"></tbody>
+          </table>
+        </div>
+      </div>
 
       <div id="pane-errors" class="report-table-wrap">
         <table class="report-table">
@@ -592,6 +712,7 @@
         </button>
         <div class="report-export-btns">
           <button id="btn-report-open-folder" class="btn-secondary" data-i18n="openLogsBtn">فتح المجلد</button>
+          <button id="btn-open-html-direct" class="btn-primary" data-i18n="openHtmlBtn">فتح HTML</button>
           <button id="btn-export-html" class="btn-secondary accent-btn" data-i18n="exportHtmlBtn">تصدير HTML</button>
           <button id="btn-export-csv" class="btn-secondary" data-i18n="exportCsvBtn">تصدير CSV</button>
           <button id="btn-report-close" class="btn-secondary" data-i18n="closeBtn">إغلاق</button>
@@ -630,35 +751,47 @@
         <input type="checkbox" id="done-show-always-chk" checked />
         <span data-i18n="doneShowAlways">إظهار هذه الشاشة دايماً عند الاكتمال</span>
       </label>
-      <div class="modal-actions" style="justify-content:center;">
+      <div class="modal-actions wrap-actions" style="justify-content:center;">
         <button id="btn-done-report" class="btn-secondary accent-btn" data-i18n="viewReportBtn">عرض التقرير</button>
-        <button id="btn-done-ok" class="btn-primary" style="min-width:110px;" data-i18n="okBtn">تمام</button>
+        <button id="btn-done-ok" class="btn-secondary" data-i18n="doneKeepBtn">تمام</button>
+        <button id="btn-done-clear" class="btn-primary" data-i18n="doneClearBtn">تم وتفريغ القائمة</button>
+        <button id="btn-done-close" class="btn-secondary danger-text-inline" data-i18n="doneCloseBtn">تم وإغلاق</button>
       </div>
     </div>
   </div>
 
-  <!-- باقي النوافذ المنبثقة -->
+  <!-- نافذة التعارض -->
   <div id="conflict-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h3 data-i18n="conflictTitle">تعارض في اسم الملف</h3>
+      <h3 id="conflict-title" data-i18n="conflictTitle">تعارض في اسم الملف</h3>
       <p id="conflict-desc" class="conflict-name"></p>
       <div class="conflict-paths">
-        <div><strong data-i18n="colSource">المصدر:</strong> <span id="conf-src"></span></div>
-        <div><strong data-i18n="colDest">الوجهة:</strong> <span id="conf-dst"></span></div>
+        <div>
+          <strong data-i18n="colSource">المصدر:</strong>
+          <span id="conf-src" style="direction:ltr; display:inline-block;"></span>
+          <div id="conf-src-meta" class="muted-text" style="font-size:0.7rem; margin-top:2px;"></div>
+        </div>
+        <div style="border-top:1px solid var(--border); padding-top:4px; margin-top:2px;">
+          <strong data-i18n="colDest">الوجهة:</strong>
+          <span id="conf-dst" style="direction:ltr; display:inline-block;"></span>
+          <div id="conf-dst-meta" class="muted-text" style="font-size:0.7rem; margin-top:2px;"></div>
+        </div>
       </div>
       <label class="checkbox-pill" style="margin: 10px 0;">
         <input type="checkbox" id="conf-apply-all" />
         <span data-i18n="applyAll">تطبيق هذا القرار على الباقي</span>
       </label>
-      <div class="modal-actions">
-        <button class="btn-primary" data-conf-action="overwrite" data-i18n="btnOverwrite">استبدال</button>
+      <div class="modal-actions wrap-actions">
+        <button id="btn-conf-overwrite" class="btn-primary" data-conf-action="overwrite" data-i18n="btnOverwrite">استبدال</button>
         <button class="btn-secondary" data-conf-action="rename" data-i18n="btnRename">إعادة تسمية</button>
         <button class="btn-secondary" data-conf-action="skip" data-i18n="btnSkip">تخطي</button>
+        <button class="btn-secondary accent-btn" data-conf-action="pause_edit" data-i18n="btnPauseEdit">إيقاف للتعديل</button>
         <button class="btn-danger" data-conf-action="cancel" data-i18n="cancel">إلغاء</button>
       </div>
     </div>
   </div>
 
+  <!-- نافذة الخطأ -->
   <div id="error-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 class="danger-heading" data-i18n="errorTitle">حدث خطأ أثناء النقل</h3>
@@ -671,15 +804,17 @@
         <input type="checkbox" id="err-apply-all" />
         <span data-i18n="applyAll">تطبيق هذا القرار على باقي الأخطاء</span>
       </label>
-      <div class="modal-actions">
+      <div class="modal-actions wrap-actions">
         <button class="btn-primary" data-err-action="retry" data-i18n="btnRetry">إعادة المحاولة</button>
         <button class="btn-secondary" data-err-action="move_to_end" data-i18n="btnMoveEnd">نقل للنهاية</button>
         <button class="btn-secondary" data-err-action="skip" data-i18n="btnSkip">تخطي</button>
+        <button class="btn-secondary accent-btn" data-err-action="pause_edit" data-i18n="btnPauseEdit">إيقاف للتعديل</button>
         <button class="btn-danger" data-err-action="abort" data-i18n="btnAbort">إيقاف</button>
       </div>
     </div>
   </div>
 
+  <!-- نافذة المساحة غير الكافية -->
   <div id="space-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 data-i18n="spaceTitle">المساحة في الوجهة غير كافية</h3>
@@ -707,14 +842,23 @@
     </div>
   </div>
 
+  <!-- نافذة وجهة السحب والإفلات -->
   <div id="drop-dest-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 class="teal-heading" data-i18n="dropModalTitle">تحديد وجهة العناصر المضافة</h3>
       <p id="drop-modal-desc" class="conflict-name"></p>
       <div class="conflict-paths">
-        <div><strong data-i18n="currentDestLabel">الوجهة الحالية:</strong> <span id="drop-current-dest" style="direction:ltr; display:inline-block;"></span></div>
+        <div id="drop-row-dest-box" class="hidden">
+          <strong class="teal-heading" data-i18n="rowDestLabel">وجهة الصف المُفلَت عليه:</strong>
+          <span id="drop-row-dest" style="direction:ltr; display:inline-block;"></span>
+        </div>
+        <div id="drop-cur-dest-box">
+          <strong data-i18n="currentDestLabel">الوجهة الحالية:</strong>
+          <span id="drop-current-dest" style="direction:ltr; display:inline-block;"></span>
+        </div>
       </div>
       <div class="modal-actions wrap-actions">
+        <button id="btn-drop-row-dest" class="btn-primary hidden" data-i18n="btnUseRowDest">استخدام وجهة الصف</button>
         <button id="btn-drop-same" class="btn-primary" data-i18n="btnUseSameDest">استخدام نفس الوجهة</button>
         <button id="btn-drop-new" class="btn-secondary accent-btn" data-i18n="btnChooseNewDest">اختيار وجهة جديدة...</button>
         <button id="btn-drop-cancel" class="btn-danger" data-i18n="cancel">إلغاء</button>
@@ -722,6 +866,7 @@
     </div>
   </div>
 
+  <!-- نافذة فتح قائمة .velox -->
   <div id="velox-open-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 class="teal-heading" data-i18n="veloxModalTitle">خيارات تحميل القائمة (.velox)</h3>
@@ -748,6 +893,92 @@
       </div>
     </div>
   </div>
+
+  <!-- نافذة فلاتر الاستثناء والتضمين -->
+  <div id="filters-modal" class="modal-backdrop hidden">
+    <div class="modal-card filters-card">
+      <h3 class="teal-heading" data-i18n="filtersModalTitle">فلاتر الاستثناء والتضمين</h3>
+      <p class="muted-text" style="font-size:0.73rem; margin:0 0 10px;" data-i18n="filtersModalDesc">
+        افصل بين الأنماط بفاصلة (يدعم * و ?). تُطبَّق تلقائياً عند إضافة ملفات أو مجلدات جديدة.
+      </p>
+
+      <div class="filter-group">
+        <label class="filter-label" for="exclude-patterns-input" data-i18n="excludeLabel">استثناء (Exclude):</label>
+        <input type="text" id="exclude-patterns-input" class="filter-input" data-i18n-placeholder="excludePlaceholder" placeholder="مثال: node_modules, .git, *.tmp" />
+        <div class="filter-chips" id="exclude-chips">
+          <button type="button" class="chip-btn" data-chip="node_modules">node_modules</button>
+          <button type="button" class="chip-btn" data-chip=".git">.git</button>
+          <button type="button" class="chip-btn" data-chip="target">target</button>
+          <button type="button" class="chip-btn" data-chip="dist">dist</button>
+          <button type="button" class="chip-btn" data-chip="*.tmp">*.tmp</button>
+          <button type="button" class="chip-btn" data-chip="*.log">*.log</button>
+          <button type="button" class="chip-btn" data-chip="Thumbs.db">Thumbs.db</button>
+          <button type="button" class="chip-btn" data-chip="desktop.ini">desktop.ini</button>
+        </div>
+      </div>
+
+      <div class="filter-group" style="margin-top:10px;">
+        <label class="filter-label" for="include-patterns-input" data-i18n="includeLabel">تضمين فقط (Include — اختياري):</label>
+        <input type="text" id="include-patterns-input" class="filter-input" data-i18n-placeholder="includePlaceholder" placeholder="اتركه فارغاً لنقل الكل، أو: *.mp4, *.pdf" />
+      </div>
+
+      <div class="modal-actions wrap-actions" style="justify-content:space-between; margin-top:14px;">
+        <button id="btn-filters-clear" class="btn-danger-ghost btn-mini" data-i18n="filtersClearBtn">مسح الفلاتر</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btn-filters-apply-list" class="btn-secondary accent-btn" data-i18n="filtersApplyListBtn">تطبيق على القائمة</button>
+          <button id="btn-filters-save" class="btn-primary" data-i18n="filtersSaveBtn">حفظ وإغلاق</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة سجل النقلات السابقة (Transfer History) -->
+  <div id="history-modal" class="modal-backdrop hidden">
+    <div class="modal-card history-card">
+      <div class="report-top">
+        <h3 class="teal-heading" style="margin:0;" data-i18n="historyTitle">سجل النقلات السابقة</h3>
+        <div class="history-subbar">
+          <div class="search-box" style="width:185px;">
+            <svg class="ic-xs muted-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="history-search-input" data-i18n-placeholder="searchPlaceholder" placeholder="بحث..." />
+          </div>
+          <select id="history-mode-filter" class="compact-select">
+            <option value="all" data-i18n="filterAll">عرض: الكل</option>
+            <option value="copy" data-i18n="copy">نسخ</option>
+            <option value="move" data-i18n="move">نقل</option>
+            <option value="structure" data-i18n="structureOnly">هيكل فقط</option>
+          </select>
+          <select id="history-status-filter" class="compact-select">
+            <option value="all" data-i18n="filterAll">عرض: الكل</option>
+            <option value="completed" data-i18n="histCompleted">مكتملة</option>
+            <option value="cancelled" data-i18n="histCancelled">ملغاة</option>
+          </select>
+          <button id="btn-history-clear" class="btn-danger-ghost btn-mini" data-i18n="historyClearBtn">مسح السجل</button>
+        </div>
+      </div>
+      <div class="report-table-wrap history-wrap">
+        <table class="report-table history-table">
+          <thead>
+            <tr>
+              <th style="width:128px;" data-i18n="colDate">التاريخ</th>
+              <th style="width:76px;" data-i18n="colMode">الوضع</th>
+              <th data-i18n="colDest">الوجهة</th>
+              <th style="width:74px;" data-i18n="colSize">الحجم</th>
+              <th style="width:82px;" data-i18n="avgSpeed">المتوسط</th>
+              <th style="width:94px;" data-i18n="colStatus">الحالة</th>
+              <th style="width:118px;"></th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-history-close" class="btn-primary" data-i18n="closeBtn">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-msg" class="toast-msg hidden"></div>
 
   <script type="module" src="main.js"></script>
 </body>
