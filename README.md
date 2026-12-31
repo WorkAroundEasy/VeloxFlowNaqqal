@@ -1,267 +1,106 @@
-<p align="center"><img src="Logo.png" width="110" alt="Velox Flow / نَقَّال"></p>
+# نَقَّال (Velox Flow) — v1.3.0
 
-<h1 align="center">نَقَّال — Velox Flow</h1>
+برنامج ويندوز محمول (exe واحد، من غير تثبيت) لنسخ ونقل الملفات والفولدرات، مبني بـ Tauri 2 + Rust.
+الواجهة عربية RTL، وبتدعم 7 لغات (العربية، English، Français، Español، Deutsch، Русский، 简体中文)، ومظهر فاتح وداكن.
 
-<p align="center">مدير نسخ ونقل ملفات سريع وخفيف للويندوز، مبني بـ Rust و Tauri 2.</p>
+**النسخة الحالية: v1.3.0** — رقمها ظاهر في نافذة «عن البرنامج» وفي خصائص الملف.
 
-<p align="center">
-  <b>الإصدار الحالي: 1.0.0</b> — التحميل من صفحة <a href="../../releases/latest">Releases</a>
-</p>
+## التشغيل
 
----
+1. نزّل `velox-flow.exe` من الفولدر ده (7,713,280 بايت).
+2. شغّله من أي مكان (فولدر عادي أو فلاشة) — مش محتاج تثبيت.
+3. الشرط الوحيد: WebView2 Runtime (موجود أصلاً على ويندوز ١٠/١١ المحدّث؛ لو ناقص هتظهر رسالة من مايكروسوفت وهتلاقي اللينك جواها).
+4. أول تجربة: «ملفات» ← اختار ٢-٣ ملفات ← حدّد الوجهة ← «نسخ» ← «ابدأ النقل».
 
-## بالعربي
+## اللي في النسخة دي
 
-### إيه هو البرنامج؟
+**الجديد منذ v0.3.1:** فحص المساحة ونافذة النقص، القوائم المحفوظة (.velox)، إجراءات بعد الاكتمال، تقرير النقل (HTML/CSV/حفظ تلقائي/إعادة الأخطاء)، سجل النقلات، فلاتر الاستثناء والتضمين، التحقق CRC32/SHA-256، حد السرعة، المزامنة الآمنة، نافذة الإعدادات الكاملة (7 لغات)، الوضع المصغّر مع التثبيت، شريط المهام (System Tray)، تكامل كليك يمين ويندوز وفتح .velox، التشغيل مع الويندوز، واعتراض Ctrl+V.
 
-**نَقَّال (Velox Flow)** برنامج ويندوز بديل لنافذة النسخ واللصق بتاعة الويندوز. بتضيف الملفات والمجلدات في قائمة، تحدّد الوجهة، وتشوف السرعة والوقت المتبقي لكل ملف وللنقلة كلها. البرنامج ملف تنفيذي واحد (حوالي 4 ميجا) شغّال بورتابل من غير تثبيت.
+### الأساس
 
-### المميزات
+- اختيار ملفات وفولدرات، شجرة فولدرات كاملة، وقائمة مسطحة اختيارية.
+- أعمدة الاسم / المسار (المصدر) / الوجهة / الحجم / تاريخ التعديل، وترتيب بالضغط على أي عمود، وتغيير عرض الأعمدة بالسحب، وإعادة ترتيب القائمة بالسحب من المقبض في الوضع المسطّح.
+- ثلاثة أوضاع: **نسخ**، **نقل** (فوري داخل نفس القرص، ونسخ + تحقق + مسح للمصدر بين قرصين)، و**هيكل فقط** (نسخ هيكل الفولدرات بدون ملفات).
+- تقدم كلي + تقدم لكل ملف، سرعة لحظية ومتوسط، وقت متبقي، وقت مستغرق، إيقاف مؤقت / استكمال / إلغاء.
+- وضع مصغّر مع تثبيت فوق النوافذ، والرجوع للوضع الكامل بمكان ومقاس النافذة السابق.
+- مسارات طويلة (أكتر من ٢٦٠ حرف)، والحفاظ على تواريخ وأتريبيوت الملفات.
+- الفولدرات الفاضية بتتعمل في الوجهة، وكل صف فولدر بيعرض حجم شجرته كاملة.
 
-**النقل نفسه**
-- نسخ أو نقل، باختيار من أعلى النافذة.
-- النقل اللحظي: لو المصدر والوجهة على نفس الدرايف، النقل بيحصل بتغيير مسار فوري (`rename`) بدل ما ينسخ البايتات. لو مختلفين، بينسخ الأول وبعدين يمسح المصدر.
-- المجلدات بتتفكّ تلقائياً لكل الملفات اللي جواها، والمجلدات الفاضية بتتحفظ.
-- إضافة عناصر وقت النقل شغّال: بتدخل آخر القائمة وتتكمّل معاها.
+### السحب والإفلات والإضافة
 
-**القائمة**
-- إضافة بالسحب والإفلات، أو زرار «ملفات» و«مجلد».
-- تحديد/إلغاء تحديد أي صف، بحث بالاسم، فلتر (الكل / المحدد / غير المحدد).
-- عرض شجري أو عرض مسطّح، مع ترتيب الصفوف بالسحب (في العرض المسطّح)، وتغيير عرض الأعمدة.
-- كليك يمين على صف: وجهة مخصصة للعناصر المحددة، إرجاعها للوجهة الافتراضية، تحديد أو إلغاء تحديد، أو حذفها من القائمة.
-- شريط سفلي بيوضّح المحدد من الإجمالي والحجم الكلي، وبادج المساحة الفاضية في الوجهة.
+- اسحب ملفات أو فولدرات من الويندوز وافلتها جوه البرنامج ← بتتضاف للقائمة (إضافة مش استبدال).
+- إفلات أثناء عملية شغالة ← بيتحط في الطابور وبيبدأ لوحده بعد ما العملية الحالية تخلص.
+- مع كل إفلات بتظهر نافذة الوجهة: وجهة الصف المُفلَت عليه (لو فيه) / الوجهة الحالية / اختيار وجهة جديدة / إلغاء.
+- كليك يمين في مستكشف ويندوز: أمر «نقل بـ نَقَّال (Velox Flow)» للملفات والمجلدات.
+- اعتراض Ctrl+V في الويندوز (Replace Copier) من الإعدادات: يبدأ النقل تلقائيًا بالوضع المناسب (نسخ/نقل).
+- إضافة ملفات أثناء النقل، وتعديل القائمة والترتيب والوجهة أثناء الإيقاف المؤقت.
 
-**قوائم محفوظة (.velox)**
-- حفظ القائمة الحالية في ملف `.velox` (JSON فيه العناصر والوجهة ونوع العملية وسياسة التعارض والأخطاء).
-- فتح قائمة: استبدال القائمة الحالية أو دمجها، واستخدام وجهة القائمة أو الوجهة الحالية أو وجهة جديدة.
-- الملف مرتبط بالبرنامج: دبل كليك على `.velox` بيفتحه، وكذلك تمريره كوسيط من سطر الأوامر.
+### الوجهة والمساحة
 
-**التعارضات والأخطاء**
-- تعارض الأسماء: سؤال / استبدال / إعادة تسمية تلقائية / تخطي — مع خيار «طبّق على الباقي».
-- أخطاء النقل: سؤال / إعادة محاولة تلقائية 3 مرات (بفاصل ثانيتين) / نقل العنصر لآخر القائمة / تخطي / إيقاف.
-- فحص المساحة قبل البدء: لو المساحة في الوجهة مش كافية، بيقولك المطلوب والمتاح والعجز، وتختار: تحديد ما يكفي المساحة تلقائياً، أو تغيير الوجهة، أو المتابعة على أي حال.
+- شارة المساحة المتاحة في الوجهة، وتعديل مسار الوجهة يدويًا (دبل كليك على الخانة).
+- فحص المساحة قبل البدء لكل قرص؛ لو مش كافية تظهر نافذة فيها المطلوب/المتاح/العجز مع:
+  - «تحديد ما يكفي المساحة» (يلغي تحديد اللي مش هيفي)
+  - «تغيير الوجهة»
+  - «المتابعة على أي حال»
+  - «إلغاء»
+- وجهة مخصصة لبعض الصفوف من كليك يمين: «تغيير الوجهة للمحدد...» و«إرجاع للوجهة الافتراضية».
 
-**المتابعة الحية**
-- تقدم الملف الحالي وتقدم النقلة الإجمالي، السرعة الحالية، متوسط السرعة، الوقت المتبقي، والوقت المستغرق.
-- شريط تقدم نابض بالسرعة (Speed Pulse) وشاشة Done عند الاكتمال.
-- إيقاف مؤقت / استئناف / إلغاء.
-- «تتبع النشط»: القائمة بتلفّ لوحدها على الملف اللي بيتنقل.
+### السياسات والتحكم
 
-**بعد الاكتمال**
-- لا شيء، أو تشغيل قائمة `.velox` تانية، أو فتح ملف معيّن، أو قفل الشاشة، أو وضع السكون، أو إيقاف تشغيل الجهاز (بعد 5 ثواني).
+- سياسة التعارض: اسأل (مع مقارنة الحجم والتاريخ) / استبدال / إعادة تسمية / تخطي.
+- نافذة التعارض: استبدال (أو **دمج المجلد** لو التعارض فولدر) / إعادة تسمية / تخطي / إيقاف للتعديل / إلغاء، مع «تطبيق هذا القرار على الباقي».
+- سياسة الخطأ: سؤال / إعادة (3×) / نقل للنهاية / تخطي / إيقاف.
+- نافذة الخطأ: إعادة المحاولة / نقل للنهاية / تخطي / إيقاف للتعديل / إيقاف، مع «تطبيق هذا القرار على باقي الأخطاء».
+- حد للسرعة: بلا حد / 5 / 10 / 25 / 50 / 100 / 250 ميجابايت في الثانية.
+- تحقق البصمة: بدون / CRC32 / SHA-256.
+- مزامنة آمنة للقرص بعد كل ملف (Safe Flush — للفلاشات).
 
-**التقارير**
-- تقرير بالنقل: تبويب للأخطاء وتبويب للتعارضات.
-- تصدير HTML (فيه رسم بياني للسرعة وجدول قابل للفلترة) أو CSV.
-- حفظ تلقائي: يدوي فقط / عند وجود أخطاء أو تعارضات / بعد كل نقلة — ومجلد حفظ مخصص.
-- «إعادة محاولة الأخطاء فقط»: بيحدد العناصر اللي فشلت ويبدأ النقل بيها تاني.
+### القائمة والفلاتر والاختصارات
 
-**تكامل مع الويندوز**
-- أيقونة في شريط المهام (System Tray): الإغلاق بيصغّر للتري لو الخيار شغال، والقائمة فيها فتح/خروج نهائي.
-- نسخة واحدة بس: لو فتحت البرنامج وهو شغال، بيروح للنافذة المفتوحة.
-- قائمة كليك يمين في الويندوز: «نقل بـ نَقَّال» على الملفات والمجلدات.
-- التشغيل مع الويندوز (بينسخ نفسه لـ `%LOCALAPPDATA%\VeloxFlow\VeloxFlow.exe` ويسجّل في `Run`).
-- اعتراض Ctrl+V في نوافذ المستكشف (اختياري، مقفول افتراضياً): لو عملت Ctrl+V على ملفات في مستكشف، البرنامج بيفتح بالملفات دي ووجهتها المجلد اللي انت فيه، ونقل لو كنت بتقص.
+- بحث فوري، فلتر عرض (الكل / المحدد فقط / غير المحدد فقط)، «تتبع النشط»، تبديل العرض الشجري/المسطح.
+- قائمة كليك يمين: نسخ مسار المصدر/الوجهة، تغيير/إرجاع الوجهة، تحديد/إلغاء تحديد، حذف من القائمة، والتحكم في فتح وقفل الشجرة.
+- فلاتر الاستثناء والتضمين (تدعم `*` و `?`)، بأزرار سريعة (node_modules، .git، target، dist، *.tmp، *.log، Thumbs.db، desktop.ini)، وزر «تطبيق على القائمة».
+- اختصارات كيبورد: Ctrl+A، Space، Delete، الأسهم، Home/End، Shift للأسهم، Enter/Esc، Ctrl/Shift + كليك.
 
-**الواجهة**
-- شريط عنوان مخصص (النافذة من غير إطار ويندوز).
-- مظهر داكن وفاتح.
-- وضع مصغّر 480×255 مع «تثبيت فوق النوافذ».
-- 7 لغات: عربي (RTL)، إنجليزي، فرنسي، إسباني، ألماني، روسي، صيني.
-- نغمة هادية عند اكتمال النقل (اختيارية).
+### القوائم المحفوظة
 
-### المتطلبات
+- حفظ القائمة الحالية (العناصر المحددة + الوجهة + الوضع + السياسات) في ملف `.velox`.
+- فتح قائمة محفوظة: استبدال القائمة الحالية أو دمجها، واختيار وجهة القائمة المحفوظة أو الوجهة الحالية أو وجهة جديدة.
+- ربط ملفات `.velox` بالبرنامج من تكامل ويندوز.
 
-- ويندوز 10 أو 11 (64-بت).
-- WebView2 Runtime — موجود افتراضياً في ويندوز 11 وفي معظم تحديثات ويندوز 10.
-- مفيش تثبيت: البرنامج بورتابل، شغّله من أي مكان.
+### الاكتمال والتقارير والسجل
 
-### البناء من السورس
+- شاشة «تم النقل بنجاح!»: عدد العناصر، الحجم، متوسط السرعة، المدة، وملاحظة التخطي/التعارضات/الأخطاء، مع خيار إظهارها دائمًا، وأزرار: عرض التقرير / تمام / تم وتفريغ القائمة / تم وإغلاق.
+- نغمة هادية عند الاكتمال (مع زر تجربة).
+- إجراء «بعد الاكتمال»: لا شيء / تشغيل قائمة (.velox) / فتح ملف محدد / قفل الشاشة / وضع السكون / إيقاف التشغيل (5ث).
+- تقرير النقل: تبويبات المنقولة/الأخطاء/التعارضات، بحث وفلتر، عرض شجري، إعادة محاولة الأخطاء فقط، فتح المجلد، فتح HTML، تصدير HTML، تصدير CSV.
+- تقرير HTML فيه ملخص + رسم بياني لتاريخ السرعة (0%–100%) + الجداول (أول 3000 عنصر في HTML مع تنبيه، وCSV بالكامل).
+- حفظ التقرير تلقائيًا: يدوي فقط / عند وجود أخطاء أو تعارضات / دائمًا بعد كل نقلة، مع مجلد تقارير مخصص (الافتراضي `AppData\Local\VeloxFlow\Logs`).
+- سجل النقلات السابقة: التاريخ، الوضع، الوجهة، الحجم، المتوسط، الحالة، عدد التعارضات/الأخطاء؛ بحث وفلترة، إعادة تحميل الوجهة من السجل، فتح التقرير، حذف سطر، ومسح السجل.
 
-محتاج:
-- **Rust** (stable) — الكود على `edition 2024`، يعني Rust 1.85 أو أحدث.
-- **Visual Studio Build Tools** مع حمل عمل «Desktop development with C++» و Windows SDK.
-- **Node.js 18+** — بس لو هتستخدم Tauri CLI (`npm run tauri`). الواجهة HTML/CSS/JS ثابتة ومش محتاجة bundler.
+### الإعدادات وتكامل ويندوز
 
-```bash
-npm install          # مرة واحدة
-npm run tauri dev    # تشغيل في وضع التطوير
-npm run tauri build  # بناء نسخة الإصدار + المثبّتات
-```
+- لغة الواجهة (7 لغات)، المظهر (داكن/فاتح)، شريط التقدم النابض (Speed Pulse)، نغمة الاكتمال، شاشة Done، التصغير لشريط المهام عند الإغلاق (System Tray)، اعتراض Ctrl+V، المزامنة الآمنة، التشغيل مع الويندوز (Run at Startup)، كليك يمين الويندوز + فتح ملفات `.velox`، حفظ التقرير التلقائي ومجلد التقارير.
+- شريط المهام (System Tray): قائمة فيها «فتح نَقَّال — Velox Flow» و«خروج نهائي».
+- التشغيل مع الويندوز ينسخ البرنامج لمسار ثابت في AppData: `%LOCALAPPDATA%\VeloxFlow\VeloxFlow.exe`.
 
-أو من غير Node خالص (الواجهة بتتضمّن جوه الملف التنفيذي وقت البناء):
+## السورس
 
-```bash
-cd src-tauri
-cargo build --release
-```
+النسخة دي اتبعتت كـ exe من غير أرشيف سورس. جوه الـ exe ملفات الواجهة (frontend) كاملة:
+`index.html`, `main.js`, `locales.js`, `report.js`, `pulse.js`, `utils.js`, `styles.css`،
+ومحرك النقل مكتوب بـ Rust (crate `fast_transfer_v2_lib`) ومبني على Tauri 2.
 
-الناتج: `src-tauri/target/release/velox-flow.exe` — ده نفس الملف اللي بيتنشر في الإصدارات باسم `VeloxFlow.exe`.
+## البناء من السورس
 
-### هيكل المشروع
+المشروع Tauri 2 + Rust. البناء محتاج Rust stable و Microsoft C++ Build Tools و WebView2، وبعدها:
 
 ```
-src/                      الواجهة (HTML/CSS/JS بدون فريمورك)
-  index.html              هيكل النافذة وكل الـ modals
-  main.js                 منطق الواجهة: القائمة، النقل، التقارير، الإعدادات (~1600 سطر)
-  locales.js              نصوص الـ 7 لغات
-  styles.css              التنسيقات والمظهر الداكن/الفاتح
-src-tauri/
-  src/lib.rs              أوامر Rust ومحرك النقل بالكامل (~1700 سطر)
-  src/main.rs             نقطة الدخول
-  tauri.conf.json         إعداد النافذة والحزمة والأيقونات
-  capabilities/           صلاحيات Tauri
-  icons/                  أيقونات البرنامج
-  Cargo.toml
-.github/workflows/
-  build-windows.yml       بناء الملف التنفيذي على GitHub Actions (windows-latest)
+cargo tauri build
 ```
 
-### القيود المعروفة في 1.0.0
+## ملاحظات
 
-- ويندوز فقط. التكامل مع المستكشف والتشغيل مع الويندوز واعتراض Ctrl+V وقلب الشاشة/السكون/الإغلاق كلها ويندوز-سبيسيفيك.
-- مفيش استكمال بعد الإلغاء أو بعد قفل البرنامج: النقل بيبدأ من الأول، والملف الجزئي في الوجهة بيتمسح عند الإلغاء.
-- بينسخ محتوى الملف بس: تواريخ التعديل والخصائص والصلاحيات (ACL) مش بتتنقل.
-- مش بيتابع الـ symlinks أو الـ junctions.
-- مفيش تحقق بالـ hash بعد النقل.
-- مفيش جدولة ولا طابور بيفضل محفوظ بعد قفل البرنامج (القوائم بتتحفظ، التقدم لأ).
-- السرعة والوقت المتبقي تقديريين (بيتحسبوا على نافذة قصيرة ~0.4 ثانية).
-- المسارات الأطول من حد MAX_PATH في الويندوز ممكن تفشل.
-- الحفظ التلقائي للتقرير HTML بس؛ تصدير CSV يدوي.
-- ملفات `.velox` بتخزّن مسارات مطلقة، فلو نقلت الملفات من مكانها القائمة هتبوظ.
-- الترخيص لسه ما اتحددش.
-
-### الحقوق
-
-البرنامج من تطوير **WorkArounD** — [GitHub](https://github.com/WorkAroundEasy) · [Facebook](https://www.facebook.com/workaroundeasy/)
-
----
-
-## English
-
-### What it is
-
-**Velox Flow (نَقَّال)** is a Windows file copy/move manager built with Rust and Tauri 2. Instead of the stock Windows copy dialog you get a list you can build up, check and uncheck, point at a destination, and watch with live speed, average speed, ETA and elapsed time. It ships as a single portable executable (about 4 MB), no installer required.
-
-Current version: **1.0.0** — download from [Releases](../../releases/latest).
-
-### Features
-
-**Transfer**
-- Copy or Move, chosen in the top bar.
-- Instant move: when source and destination are on the same drive, a move is a `rename` instead of a byte copy. Across drives it copies, then deletes the source.
-- Folders are expanded recursively; empty folders are preserved.
-- Add items while a transfer is running — they queue at the end and are picked up.
-
-**The list**
-- Add by drag and drop, or with the Files / Folder buttons.
-- Check or uncheck any row, search by name, filter (all / selected / unselected).
-- Tree view or flat view, drag-to-reorder rows in flat view, resizable columns.
-- Right-click a row: set a custom destination for the selected items, reset to the default destination, check/uncheck, or remove from the list.
-- Footer shows selected vs total items and size, plus a free-space badge for the destination.
-
-**Saved lists (.velox)**
-- Save the current list to a `.velox` file (JSON: items, destination, copy/move, conflict and error policies).
-- Open a list: replace or merge with the current list, and use the saved destination, the current one, or a new one.
-- `.velox` files are associated with the app — double-clicking one opens it, and a path passed on the command line is loaded at startup.
-
-**Conflicts and errors**
-- Name conflicts: ask / overwrite / auto-rename / skip, with "apply to the remaining items".
-- Transfer errors: ask / auto-retry 3× (2 s apart) / move the item to the end of the queue / skip / abort.
-- Free-space check before starting: if the destination is short, it shows required, available and shortfall, and offers to auto-fit the selection to the space, change the destination, or continue anyway.
-
-**Live progress**
-- Per-file and total progress, current speed, average speed, ETA, elapsed time.
-- Speed-pulse progress bar, and a Done screen on completion.
-- Pause / Resume / Cancel.
-- Auto-follow keeps the list scrolled to the file being transferred.
-
-**After completion**
-- Do nothing, run another `.velox` list, open a specific file, lock the workstation, sleep, or shut down (5 s).
-
-**Reports**
-- Per-transfer report with an Errors tab and a Conflicts tab.
-- Export to HTML (speed chart plus a filterable table) or CSV.
-- Auto-save modes: manual only, on errors/conflicts, or after every transfer — with a custom folder.
-- "Retry failed only" re-checks just the failed items and starts again.
-
-**Windows integration**
-- System tray: closing hides to the tray when enabled; the tray menu offers Show and Quit.
-- Single instance: launching it again focuses the existing window.
-- Explorer context menu entry "نقل بـ نَقَّال" on files and folders.
-- Run at Windows startup (copies itself to `%LOCALAPPDATA%\VeloxFlow\VeloxFlow.exe` and registers under `Run`).
-- Optional Ctrl+V interception in Explorer windows (off by default): pressing Ctrl+V on files in an Explorer window opens Velox Flow with those files and that folder as the destination, and as a move if you had cut them.
-
-**Interface**
-- Frameless window with a custom title bar.
-- Dark and light themes.
-- Compact mode (480×255) with always-on-top.
-- Seven languages: Arabic (RTL), English, French, Spanish, German, Russian, Chinese.
-- Optional soft chime when a transfer finishes.
-
-### Requirements
-
-- Windows 10 or 11, 64-bit.
-- WebView2 Runtime — included in Windows 11 and in current Windows 10 updates.
-- Nothing to install: the app is portable.
-
-### Build from source
-
-You need:
-- **Rust** (stable). The crate uses `edition 2024`, so Rust 1.85 or newer.
-- **Visual Studio Build Tools** with the "Desktop development with C++" workload and the Windows SDK.
-- **Node.js 18+** only if you use the Tauri CLI. The frontend is plain HTML/CSS/JS with no bundler.
-
-```bash
-npm install          # once
-npm run tauri dev    # run in development
-npm run tauri build  # release build plus installers
-```
-
-Or without Node at all (the frontend directory is embedded into the executable at compile time):
-
-```bash
-cd src-tauri
-cargo build --release
-```
-
-Output: `src-tauri/target/release/velox-flow.exe` — the same binary published in releases as `VeloxFlow.exe`.
-
-A GitHub Actions workflow (`.github/workflows/build-windows.yml`) builds that executable on `windows-latest`; run it manually from the Actions tab or push a `v*` tag.
-
-### Project layout
-
-```
-src/                      frontend (vanilla HTML/CSS/JS)
-  index.html              window structure and all modals
-  main.js                 UI logic: list, transfer, reports, settings (~1,600 lines)
-  locales.js              strings for the seven languages
-  styles.css              styling, dark and light themes
-src-tauri/
-  src/lib.rs              all Rust commands and the transfer engine (~1,700 lines)
-  src/main.rs             entry point
-  tauri.conf.json         window, bundle and icon configuration
-  capabilities/           Tauri permissions
-  icons/                  application icons
-  Cargo.toml
-.github/workflows/
-  build-windows.yml       builds the executable on GitHub Actions
-```
-
-### Known limitations in 1.0.0
-
-- Windows only. Explorer integration, startup, Ctrl+V interception and the lock/sleep/shutdown actions are Windows-specific.
-- No resume: a cancelled transfer, or one interrupted by closing the app, restarts from the beginning, and the partial destination file is deleted on cancel.
-- File content only: modification times, attributes and ACLs are not carried over.
-- Symlinks and junctions are not followed.
-- No hash verification after a transfer.
-- No scheduling, and no queue that survives closing the app (lists are saved, progress is not).
-- Speed and ETA are estimates over a short window (~0.4 s).
-- Paths longer than the Windows MAX_PATH limit can fail.
-- Report auto-save writes HTML only; CSV export is manual.
-- `.velox` lists store absolute paths, so moving the source files breaks a saved list.
-- No license has been chosen yet.
-
-### Credits
-
-Built by **WorkArounD** — [GitHub](https://github.com/WorkAroundEasy) · [Facebook](https://www.facebook.com/workaroundeasy/)
+- رقم الإصدار الحالي v1.3.0 (FileVersion و ProductVersion في ملف الـ exe).
+- التقارير الافتراضية في `%LOCALAPPDATA%\VeloxFlow\Logs`، وسجل النقلات في `history.json`.
+- لو حصل انهيار بيتكتب `crash.log`.
+- النسخة القديمة v0.3.1 (Naql.exe) محفوظة في `archive/`.
