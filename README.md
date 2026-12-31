@@ -1,5 +1,7 @@
 # نَقَّال (Velox Flow) — v1.3.0
 
+English: [README-EN.md](README-EN.md)
+
 برنامج ويندوز محمول (exe واحد، من غير تثبيت) لنسخ ونقل الملفات والفولدرات، مبني بـ Tauri 2 + Rust.
 الواجهة عربية RTL، وبتدعم 7 لغات (العربية، English، Français، Español، Deutsch، Русский، 简体中文)، ومظهر فاتح وداكن.
 
