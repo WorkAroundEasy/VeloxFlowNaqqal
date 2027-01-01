@@ -411,8 +411,6 @@ pub async fn start_transfer(
         let mut buffer = vec![0u8; 2 * 1024 * 1024];
         // حوض المسار السريع: يُخصَّص مرة واحدة ويُعاد لكل ملف صغير
         let mut small_buf: Vec<u8> = vec![0u8; SMALL_BUF];
-        // أحواض مسار الملفات الكبيرة: تُعاد بين الملفات بدل تخصيص 4 أحواض لكل ملف
-        let mut chunk_pool: Vec<Vec<u8>> = Vec::with_capacity(POOL_CHUNKS);
         let mut completed_batch: Vec<String> = Vec::new();
         let mut last_batch_flush = Instant::now();
 
@@ -1098,8 +1096,7 @@ pub async fn start_transfer(
                     let (data_tx, mut data_rx) = mpsc::channel::<Result<(Vec<u8>, usize), String>>(POOL_CHUNKS);
                     let (recycle_tx, mut recycle_rx) = mpsc::channel::<Vec<u8>>(POOL_CHUNKS);
                     for _ in 0..POOL_CHUNKS {
-                        let b = chunk_pool.pop().unwrap_or_else(|| vec![0u8; CHUNK_CAP]);
-                        let _ = recycle_tx.try_send(b);
+                        let _ = recycle_tx.try_send(vec![0u8; CHUNK_CAP]);
                     }
 
                     let r_cancelled = is_cancelled.clone();
@@ -1294,19 +1291,13 @@ pub async fn start_transfer(
                     drop(data_rx);
                     drop(recycle_tx);
                     let reader_res = reader_task.await.map_err(|e| e.to_string());
-                    // إرجاع الأحواض للحوض العام لإعادة استخدامها مع الملف التالي
-                    while let Ok(b) = recycle_rx.try_recv() {
-                        if chunk_pool.len() < POOL_CHUNKS {
-                            chunk_pool.push(b);
-                        }
-                    }
 
                     if let Some(err) = write_err {
                         drop(dst_file);
                         let _ = fs::remove_file(&target_lp).await;
                         return Err(err);
                     }
-                    let expected_hash_opt = reader_res?;
+                    let expected_hash_opt = reader_res??;
 
                     dst_file.flush().await.map_err(|e| e.to_string())?;
                     if use_safe_flush {
