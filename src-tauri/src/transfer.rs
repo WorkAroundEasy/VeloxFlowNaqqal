@@ -1059,6 +1059,57 @@ pub async fn start_transfer(
                                 Ok(FastOutcome::Done) => {
                                     file_transferred = item.size;
                                     total_transferred += item.size;
+                                    window_bytes += item.size;
+                                    // المسار السريع ما بيمرّش على خط الأنابيب، فبنبعت التقدم هنا
+                                    // وإلا شريط التقدم والسرعة يفضلوا صفر طول النقل.
+                                    if last_emit.elapsed() >= Duration::from_millis(100) {
+                                        let win_secs = window_start.elapsed().as_secs_f64();
+                                        if win_secs >= 0.4 {
+                                            current_speed = window_bytes as f64 / win_secs;
+                                            window_bytes = 0;
+                                            window_start = Instant::now();
+                                        } else if win_secs > 0.0 && current_speed == 0.0 {
+                                            current_speed = window_bytes as f64 / win_secs;
+                                        }
+                                        let elapsed_f = start_time.elapsed().as_secs_f64();
+                                        let avg_speed = if elapsed_f > 0.05 {
+                                            total_transferred as f64 / elapsed_f
+                                        } else {
+                                            current_speed
+                                        };
+                                        let total_bytes = total_bytes_atomic.load(Ordering::Relaxed);
+                                        let total_count = total_count_atomic.load(Ordering::Relaxed);
+                                        let remaining = total_bytes.saturating_sub(
+                                            total_transferred.saturating_add(skipped_bytes),
+                                        );
+                                        let eta = if current_speed > 0.0 {
+                                            (remaining as f64 / current_speed) as u64
+                                        } else {
+                                            0
+                                        };
+                                        emit_progress(
+                                            &app,
+                                            ProgressArgs {
+                                                item_id: &item.id,
+                                                name: &item.name,
+                                                src: &item.src_path,
+                                                dst: &dst_display,
+                                                file_transferred,
+                                                file_total,
+                                                total_transferred,
+                                                skipped_bytes,
+                                                total_bytes,
+                                                completed_count,
+                                                total_count,
+                                                speed_bps: current_speed,
+                                                avg_speed_bps: avg_speed,
+                                                eta_seconds: eta,
+                                                elapsed_seconds: start_time.elapsed().as_secs(),
+                                                phase: "copy",
+                                            },
+                                        );
+                                        last_emit = Instant::now();
+                                    }
                                     Ok(())
                                 }
                                 Ok(FastOutcome::Exists) => Err(
