@@ -8,12 +8,208 @@ use crate::models::{
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
 use tokio::fs::{self, File};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
+
+// =========================================================================
+// مسار الملفات الصغيرة: نسخة مباشرة واحدة بدون خط أنابيب
+// =========================================================================
+
+/// حتى هذا الحجم يذهب الملف للمسار السريع (نسخة متزامنة واحدة على خيط الحجب).
+const SMALL_FILE_LIMIT: u64 = 4 * 1024 * 1024;
+/// حجم الحوض الواحد في المسار السريع. يُخصَّص مرة واحدة لكل عملية نسخ ويُعاد استخدامه.
+const SMALL_BUF: usize = 256 * 1024;
+/// أحواض مسار الملفات الكبيرة: تُخصَّص مرة واحدة وتُعاد بين الملفات.
+const POOL_CHUNKS: usize = 4;
+const CHUNK_CAP: usize = 1024 * 1024;
+/// أقصى عدد مُعرّفات في حدث إكمال واحد قبل الإرسال.
+const COMPLETED_BATCH_MAX: usize = 256;
+
+enum FastOutcome {
+    Done,
+    /// ظهر الملف في الوجهة بعد فحص التعارض (سباق نادر) - لا نكتب فوقه أبداً.
+    Exists,
+}
+
+struct FastJob {
+    src: PathBuf,
+    dst: PathBuf,
+    /// Some(...) فقط عندما يكون الملف موجوداً في الوجهة أصلاً: نكتب لمؤقت ثم نستبدل ذرّياً.
+    tmp: Option<PathBuf>,
+    size: u64,
+    safe_flush: bool,
+    cancelled: Arc<AtomicBool>,
+    /// Some(مجلد) عندما نحتاج إنشاء المجلد الأب (يُنشأ مرة واحدة لكل مجلد).
+    mkdir: Option<PathBuf>,
+}
+
+/// نسخة متزامنة لملف واحد <= SMALL_FILE_LIMIT، تُنفَّذ على خيط الحجب.
+/// حوض واحد يُعاد استخدامه: بدون tokio::spawn، بدون mpsc، وبدون تخصيص لكل ملف.
+fn fast_copy(job: FastJob, buf: &mut [u8]) -> Result<FastOutcome, String> {
+    use std::io::{Read as StdRead, Write as StdWrite};
+
+    if let Some(parent) = job.mkdir.as_deref() {
+        std::fs::create_dir_all(to_long_path(parent)).map_err(|e| e.to_string())?;
+    }
+
+    let target = job.tmp.as_deref().unwrap_or(&job.dst);
+    let target_lp = to_long_path(target);
+
+    let mut src = std::fs::File::open(to_long_path(&job.src)).map_err(|e| e.to_string())?;
+
+    let mut dst = if job.tmp.is_some() {
+        std::fs::File::create(&target_lp).map_err(|e| e.to_string())?
+    } else {
+        // إنشاء حصري: لو ظهر الملف في هذه اللحظة نفشل بدل أن نكتب فوق شيء موجود
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target_lp)
+        {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                return Ok(FastOutcome::Exists)
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+
+    let mut copied: u64 = 0;
+    loop {
+        if job.cancelled.load(Ordering::Relaxed) {
+            drop(dst);
+            let _ = std::fs::remove_file(&target_lp);
+            return Err("__CANCELLED__".into());
+        }
+        let n = match src.read(buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) => {
+                drop(dst);
+                let _ = std::fs::remove_file(&target_lp);
+                return Err(e.to_string());
+            }
+        };
+        if let Err(e) = dst.write_all(&buf[..n]) {
+            drop(dst);
+            let _ = std::fs::remove_file(&target_lp);
+            return Err(e.to_string());
+        }
+        copied += n as u64;
+    }
+
+    // بديل فحص الحجم القديم (كان يفتح الملف المؤقت بـ metadata): نعرف العدد بلا أي نداء نظام
+    if copied != job.size {
+        drop(dst);
+        let _ = std::fs::remove_file(&target_lp);
+        return Err(format!(
+            "عدم تطابق الحجم: الأصل {} بايت، الوجهة {} بايت",
+            job.size, copied
+        ));
+    }
+
+    if job.safe_flush {
+        if let Err(e) = dst.sync_data() {
+            drop(dst);
+            let _ = std::fs::remove_file(&target_lp);
+            return Err(e.to_string());
+        }
+    }
+    drop(dst);
+
+    preserve_file_metadata(&job.src, target);
+    if let Some(tmp) = job.tmp.as_deref() {
+        if let Err(e) = atomic_replace_file(tmp, &job.dst) {
+            let _ = std::fs::remove_file(&target_lp);
+            return Err(e);
+        }
+    }
+    Ok(FastOutcome::Done)
+}
+
+struct ProgressArgs<'a> {
+    item_id: &'a str,
+    name: &'a str,
+    src: &'a str,
+    dst: &'a str,
+    file_transferred: u64,
+    file_total: u64,
+    total_transferred: u64,
+    skipped_bytes: u64,
+    total_bytes: u64,
+    completed_count: u64,
+    total_count: u64,
+    speed_bps: f64,
+    avg_speed_bps: f64,
+    eta_seconds: u64,
+    elapsed_seconds: u64,
+    phase: &'a str,
+}
+
+fn emit_progress(app: &AppHandle, a: ProgressArgs<'_>) {
+    let accounted = a.total_transferred.saturating_add(a.skipped_bytes);
+    let file_percent = if a.file_total > 0 {
+        (a.file_transferred as f64 / a.file_total as f64) * 100.0
+    } else {
+        100.0
+    };
+    let total_percent = if a.total_bytes > 0 {
+        ((accounted as f64 / a.total_bytes as f64) * 100.0).min(100.0)
+    } else {
+        100.0
+    };
+    let _ = app.emit(
+        "transfer-progress",
+        ProgressPayload {
+            current_id: a.item_id.to_string(),
+            current_file: a.name.to_string(),
+            current_src: a.src.to_string(),
+            current_dst: a.dst.to_string(),
+            file_transferred: a.file_transferred,
+            file_total: a.file_total,
+            file_percent,
+            total_transferred: a.total_transferred,
+            total_bytes: a.total_bytes,
+            total_percent,
+            completed_count: a.completed_count,
+            total_count: a.total_count,
+            speed_bps: a.speed_bps,
+            avg_speed_bps: a.avg_speed_bps,
+            eta_seconds: a.eta_seconds,
+            elapsed_seconds: a.elapsed_seconds,
+            status: "running".into(),
+            phase: a.phase.into(),
+        },
+    );
+}
+
+/// حدث إكمال واحد لكل دفعة بدل حدث لكل ملف.
+fn note_completed(app: &AppHandle, batch: &mut Vec<String>, id: String) {
+    batch.push(id);
+    if batch.len() >= COMPLETED_BATCH_MAX {
+        flush_completed(app, batch);
+    }
+}
+
+fn flush_completed(app: &AppHandle, batch: &mut Vec<String>) {
+    if batch.is_empty() {
+        return;
+    }
+    let ids = std::mem::take(batch);
+    let _ = app.emit("files-completed", ids);
+}
+
+fn dir_key(p: &Path) -> String {
+    p.to_string_lossy()
+        .replace('/', "\\")
+        .trim_end_matches('\\')
+        .to_lowercase()
+}
 
 #[tauri::command]
 pub fn enqueue_items(state: State<'_, TransferState>, items: Vec<ScannedFile>) -> Result<u64, String> {
@@ -211,7 +407,14 @@ pub async fn start_transfer(
         let mut window_bytes: u64 = 0;
         let mut window_start = Instant::now();
         let mut current_speed: f64 = 0.0;
+        // حوض التحقق (يُستخدم فقط عند تشغيل التحقق بالبصمة)
         let mut buffer = vec![0u8; 2 * 1024 * 1024];
+        // حوض المسار السريع: يُخصَّص مرة واحدة ويُعاد لكل ملف صغير
+        let mut small_buf: Vec<u8> = vec![0u8; SMALL_BUF];
+        // أحواض مسار الملفات الكبيرة: تُعاد بين الملفات بدل تخصيص 4 أحواض لكل ملف
+        let mut chunk_pool: Vec<Vec<u8>> = Vec::with_capacity(POOL_CHUNKS);
+        let mut completed_batch: Vec<String> = Vec::new();
+        let mut last_batch_flush = Instant::now();
 
         let mut retry_counts: HashMap<String, u8> = HashMap::new();
         let mut deferred_ids: HashSet<String> = HashSet::new();
@@ -233,6 +436,12 @@ pub async fn start_transfer(
             }
             if is_cancelled.load(Ordering::Relaxed) {
                 break;
+            }
+
+            // إرسال مُعرّفات الإكمال المتراكمة كل 100 مللي ثانية على الأكثر
+            if last_batch_flush.elapsed() >= Duration::from_millis(100) {
+                flush_completed(&app, &mut completed_batch);
+                last_batch_flush = Instant::now();
             }
 
             let item = match {
@@ -318,7 +527,7 @@ pub async fn start_transfer(
                     if is_move && is_same_folder {
                         total_transferred += item.size;
                         completed_count += 1;
-                        let _ = app.emit("file-completed", item.id.clone());
+                        note_completed(&app, &mut completed_batch, item.id.clone());
                         continue;
                     }
 
@@ -519,7 +728,7 @@ pub async fn start_transfer(
                                     }
                                 }
                                 completed_count += 1;
-                                let _ = app.emit("file-completed", item.id.clone());
+                                note_completed(&app, &mut completed_batch, item.id.clone());
                             }
                             Err(e) => {
                                 completed_count += 1;
@@ -544,7 +753,7 @@ pub async fn start_transfer(
                         }
                     } else {
                         completed_count += 1;
-                        let _ = app.emit("file-completed", item.id.clone());
+                        note_completed(&app, &mut completed_batch, item.id.clone());
                     }
                 } else {
                     completed_count += 1;
@@ -589,11 +798,12 @@ pub async fn start_transfer(
             if item.is_dir {
                 match fs::create_dir_all(to_long_path(&dst_path)).await {
                     Ok(_) => {
+                        created_dirs.insert(dir_key(&dst_path));
                         completed_count += 1;
                         if is_move {
                             collect_removable_ancestors(&item, &mut dirs_to_cleanup);
                         }
-                        let _ = app.emit("file-completed", item.id.clone());
+                        note_completed(&app, &mut completed_batch, item.id.clone());
                     }
                     Err(e) => {
                         completed_count += 1;
@@ -620,12 +830,16 @@ pub async fn start_transfer(
             }
 
             // 2. فحص تعارض الملف (سواء في نفس المكان أو مكان تاني)
+            // dst_exists: هل يوجد ملف بنفس الاسم في الوجهة؟ يحدد إن كنا نكتب لمؤقت ثم نستبدل
+            // (سلامة عند الكتابة فوق ملف قائم) أو نكتب مباشرة للاسم النهائي (ملف جديد).
+            let mut dst_exists = false;
             if to_long_path(&dst_path).exists() {
+                dst_exists = true;
                 let is_same_file = paths_equal(&src_path, &dst_path);
                 if is_move && is_same_file {
                     total_transferred += item.size;
                     completed_count += 1;
-                    let _ = app.emit("file-completed", item.id.clone());
+                    note_completed(&app, &mut completed_batch, item.id.clone());
                     continue;
                 }
 
@@ -702,6 +916,8 @@ pub async fn start_transfer(
                 if action != "cancel" {
                     let final_dst_str = if action == "rename" {
                         dst_path = get_unique_path(&dst_path);
+                        // اسم جديد غير موجود: نكتب له مباشرة بدون مؤقت
+                        dst_exists = false;
                         dst_path.to_string_lossy().to_string()
                     } else {
                         dst_path.to_string_lossy().to_string()
@@ -736,6 +952,13 @@ pub async fn start_transfer(
             }
 
             let dst_display = dst_path.to_string_lossy().to_string();
+            let parent_dir: PathBuf = dst_path
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from(""));
+            let parent_key = dir_key(&parent_dir);
+            // إنشاء المجلد الأب مرة واحدة لكل مجلد، لا مرة لكل ملف
+            let need_mkdir = !parent_key.is_empty() && !created_dirs.contains(&parent_key);
 
             'file_attempt: loop {
                 if is_cancelled.load(Ordering::Relaxed) {
@@ -744,14 +967,14 @@ pub async fn start_transfer(
 
                 // النقل اللحظي (Instant Move) لو المصدر والوجهة على نفس الدرايف
                 if is_move {
-                    if let Some(parent) = dst_path.parent() {
-                        let _ = fs::create_dir_all(to_long_path(parent)).await;
+                    if need_mkdir {
+                        let _ = fs::create_dir_all(to_long_path(&parent_dir)).await;
                     }
                     if fs::rename(to_long_path(&src_path), to_long_path(&dst_path)).await.is_ok() {
                         total_transferred += item.size;
                         completed_count += 1;
                         collect_removable_ancestors(&item, &mut dirs_to_cleanup);
-                        let _ = app.emit("file-completed", item.id.clone());
+                        note_completed(&app, &mut completed_batch, item.id.clone());
                         if last_emit.elapsed() >= Duration::from_millis(80) {
                             let total_bytes = total_bytes_atomic.load(Ordering::Relaxed);
                             let total_count = total_count_atomic.load(Ordering::Relaxed);
@@ -761,33 +984,25 @@ pub async fn start_transfer(
                             } else {
                                 0.0
                             };
-                            let accounted = total_transferred.saturating_add(skipped_bytes);
-                            let total_percent = if total_bytes > 0 {
-                                ((accounted as f64 / total_bytes as f64) * 100.0).min(100.0)
-                            } else {
-                                100.0
-                            };
-                            let _ = app.emit(
-                                "transfer-progress",
-                                ProgressPayload {
-                                    current_id: item.id.clone(),
-                                    current_file: item.name.clone(),
-                                    current_src: item.src_path.clone(),
-                                    current_dst: dst_display.clone(),
+                            emit_progress(
+                                &app,
+                                ProgressArgs {
+                                    item_id: &item.id,
+                                    name: &item.name,
+                                    src: &item.src_path,
+                                    dst: &dst_display,
                                     file_transferred: item.size,
                                     file_total: item.size,
-                                    file_percent: 100.0,
                                     total_transferred,
+                                    skipped_bytes,
                                     total_bytes,
-                                    total_percent,
                                     completed_count,
                                     total_count,
                                     speed_bps: avg_speed,
                                     avg_speed_bps: avg_speed,
                                     eta_seconds: 0,
                                     elapsed_seconds: start_time.elapsed().as_secs(),
-                                    status: "running".into(),
-                                    phase: "copy".into(),
+                                    phase: "copy",
                                 },
                             );
                             last_emit = Instant::now();
@@ -798,30 +1013,93 @@ pub async fn start_transfer(
 
                 let mut file_transferred: u64 = 0;
                 let file_total = item.size;
+                // direct: الهدف غير موجود ← نكتب للاسم النهائي مباشرة (بدون ملف مؤقت وبدون إعادة تسمية).
+                // غير ذلك (نكتب فوق ملف قائم) ← مؤقت ثم استبدال ذرّي، فلا نكسر ملفاً سليماً.
+                let direct = !dst_exists;
                 let tmp_path = {
                     let parent = dst_path.parent().unwrap_or(Path::new(""));
                     parent.join(format!(".velox_{}.veloxpart", item.id))
                 };
+                let target_path = if direct {
+                    dst_path.clone()
+                } else {
+                    tmp_path.clone()
+                };
 
-                let attempt_res: Result<(), String> = async {
-                    if let Some(parent) = dst_path.parent() {
-                        fs::create_dir_all(to_long_path(parent))
+                // المسار السريع: حتى 4 MB بدون تحقق ← نسخة متزامنة واحدة على خيط الحجب
+                let use_fast = verify_mode_str == "none" && item.size <= SMALL_FILE_LIMIT;
+
+                let attempt_res: Result<(), String> = if use_fast {
+                    if small_buf.len() != SMALL_BUF {
+                        small_buf = vec![0u8; SMALL_BUF];
+                    }
+                    let job = FastJob {
+                        src: src_path.clone(),
+                        dst: dst_path.clone(),
+                        tmp: if direct { None } else { Some(tmp_path.clone()) },
+                        size: item.size,
+                        safe_flush: use_safe_flush,
+                        cancelled: is_cancelled.clone(),
+                        mkdir: if need_mkdir {
+                            Some(parent_dir.clone())
+                        } else {
+                            None
+                        },
+                    };
+                    let mut buf = std::mem::take(&mut small_buf);
+                    let joined = tokio::task::spawn_blocking(move || {
+                        let res = fast_copy(job, &mut buf);
+                        (res, buf)
+                    })
+                    .await;
+                    match joined {
+                        Ok((res, back)) => {
+                            if !back.is_empty() {
+                                small_buf = back;
+                            }
+                            match res {
+                                Ok(FastOutcome::Done) => {
+                                    file_transferred = item.size;
+                                    total_transferred += item.size;
+                                    Ok(())
+                                }
+                                Ok(FastOutcome::Exists) => Err(
+                                    "ظهر الملف في الوجهة بعد فحص التعارض — لم يُكتب فوقه".to_string()
+                                ),
+                                Err(e) => Err(e),
+                            }
+                        }
+                        Err(e) => Err(format!("تعذر تنفيذ مهمة النسخ: {}", e)),
+                    }
+                } else {
+                    async {
+                    if need_mkdir {
+                        fs::create_dir_all(to_long_path(&parent_dir))
                             .await
                             .map_err(|e| e.to_string())?;
                     }
 
                     let src_lp_open = to_long_path(&src_path);
-                    let tmp_lp_create = to_long_path(&tmp_path);
+                    let target_lp = to_long_path(&target_path);
                     let mut src_file = File::open(&src_lp_open).await.map_err(|e| e.to_string())?;
-                    let mut dst_file = File::create(&tmp_lp_create).await.map_err(|e| e.to_string())?;
+                    let mut dst_file = if direct {
+                        tokio::fs::OpenOptions::new()
+                            .write(true)
+                            .create_new(true)
+                            .open(&target_lp)
+                            .await
+                            .map_err(|e| e.to_string())?
+                    } else {
+                        File::create(&target_lp).await.map_err(|e| e.to_string())?
+                    };
 
-                    // Double Buffering (Read/Write Pipeline): 4 أحواض 2MB معاد استخدامها بالتوازي
-                    const POOL_CHUNKS: usize = 4;
-                    const CHUNK_CAP: usize = 2 * 1024 * 1024;
+                    // Double Buffering (Read/Write Pipeline) للملفات الكبيرة فقط:
+                    // 4 أحواض 1MB تُخصَّص مرة واحدة وتُعاد بين الملفات
                     let (data_tx, mut data_rx) = mpsc::channel::<Result<(Vec<u8>, usize), String>>(POOL_CHUNKS);
                     let (recycle_tx, mut recycle_rx) = mpsc::channel::<Vec<u8>>(POOL_CHUNKS);
                     for _ in 0..POOL_CHUNKS {
-                        let _ = recycle_tx.try_send(vec![0u8; CHUNK_CAP]);
+                        let b = chunk_pool.pop().unwrap_or_else(|| vec![0u8; CHUNK_CAP]);
+                        let _ = recycle_tx.try_send(b);
                     }
 
                     let r_cancelled = is_cancelled.clone();
@@ -1015,11 +1293,17 @@ pub async fn start_transfer(
 
                     drop(data_rx);
                     drop(recycle_tx);
-                    let reader_res = reader_task.await.map_err(|e| e.to_string())?;
+                    let reader_res = reader_task.await.map_err(|e| e.to_string());
+                    // إرجاع الأحواض للحوض العام لإعادة استخدامها مع الملف التالي
+                    while let Ok(b) = recycle_rx.try_recv() {
+                        if chunk_pool.len() < POOL_CHUNKS {
+                            chunk_pool.push(b);
+                        }
+                    }
 
                     if let Some(err) = write_err {
                         drop(dst_file);
-                        let _ = fs::remove_file(&tmp_lp_create).await;
+                        let _ = fs::remove_file(&target_lp).await;
                         return Err(err);
                     }
                     let expected_hash_opt = reader_res?;
@@ -1030,22 +1314,18 @@ pub async fn start_transfer(
                     }
                     drop(dst_file);
 
-                    // التحقق من مطابقة الحجم على الملف المؤقت قبل الاستبدال الذرّي
-                    let tmp_meta = fs::metadata(&tmp_lp_create)
-                        .await
-                        .map_err(|e| e.to_string())?;
-                    if tmp_meta.len() != file_total {
-                        let _ = fs::remove_file(&tmp_lp_create).await;
+                    // مطابقة الحجم: مقارنة العداد المعروف بدل فتح الملف بـ metadata
+                    if file_transferred != file_total {
+                        let _ = fs::remove_file(&target_lp).await;
                         return Err(format!(
                             "عدم تطابق الحجم: الأصل {} بايت، الوجهة {} بايت",
-                            file_total,
-                            tmp_meta.len()
+                            file_total, file_transferred
                         ));
                     }
 
                     // التحقق بالبصمة الرقمية (CRC32 / SHA-256) على الملف المؤقت قبل الاستبدال
                     if let Some(expected_hash) = expected_hash_opt {
-                        let mut verify_file = File::open(&tmp_lp_create)
+                        let mut verify_file = File::open(&target_lp)
                             .await
                             .map_err(|e| e.to_string())?;
                         let mut dst_hasher = StreamHasher::from_mode(&verify_mode_str);
@@ -1054,7 +1334,7 @@ pub async fn start_transfer(
                         loop {
                             if is_cancelled.load(Ordering::Relaxed) {
                                 drop(verify_file);
-                                let _ = fs::remove_file(&tmp_lp_create).await;
+                                let _ = fs::remove_file(&target_lp).await;
                                 return Err("__CANCELLED__".into());
                             }
                             while is_paused.load(Ordering::Relaxed) {
@@ -1119,7 +1399,7 @@ pub async fn start_transfer(
 
                         if let Some(actual_hash) = dst_hasher.finalize_hex() {
                             if actual_hash != expected_hash {
-                                let _ = fs::remove_file(&tmp_lp_create).await;
+                                let _ = fs::remove_file(&target_lp).await;
                                 return Err(format!(
                                     "فشل التحقق من البصمة ({}): الأصل {}، الوجهة {}",
                                     verify_mode_str.to_uppercase(),
@@ -1130,12 +1410,19 @@ pub async fn start_transfer(
                         }
                     }
 
-                    // نقل التواريخ والأتريبيوت للملف المؤقت ثم استبدال الوجهة ذرّياً (Atomic Overwrite)
-                    preserve_file_metadata(&src_path, &tmp_path);
-                    atomic_replace_file(&tmp_path, &dst_path)?;
+                    // نقل التواريخ والأتريبيوت ثم استبدال الوجهة ذرّياً عند الكتابة فوق ملف قائم
+                    preserve_file_metadata(&src_path, &target_path);
+                    if !direct {
+                        atomic_replace_file(&tmp_path, &dst_path)?;
+                    }
                     Ok(())
+                    }
+                    .await
+                };
+
+                if attempt_res.is_ok() && need_mkdir {
+                    created_dirs.insert(parent_key.clone());
                 }
-                .await;
 
                 match attempt_res {
                     Ok(()) => {
@@ -1145,7 +1432,7 @@ pub async fn start_transfer(
                                 Ok(()) => {
                                     collect_removable_ancestors(&item, &mut dirs_to_cleanup);
                                     completed_count += 1;
-                                    let _ = app.emit("file-completed", item.id.clone());
+                                    note_completed(&app, &mut completed_batch, item.id.clone());
                                 }
                                 Err(rm_err) => {
                                     completed_count += 1;
@@ -1169,17 +1456,17 @@ pub async fn start_transfer(
                             }
                         } else {
                             completed_count += 1;
-                            let _ = app.emit("file-completed", item.id.clone());
+                            note_completed(&app, &mut completed_batch, item.id.clone());
                         }
                         break 'file_attempt;
                     }
                     Err(err_msg) if err_msg == "__CANCELLED__" => {
-                        let _ = fs::remove_file(to_long_path(&tmp_path)).await;
+                        let _ = fs::remove_file(to_long_path(&target_path)).await;
                         break 'file_attempt;
                     }
                     Err(err_msg) => {
                         total_transferred = total_transferred.saturating_sub(file_transferred);
-                        let _ = fs::remove_file(to_long_path(&tmp_path)).await;
+                        let _ = fs::remove_file(to_long_path(&target_path)).await;
                         let saved_err = err_msg.clone();
 
                         let chosen_action = match active_error_policy.as_str() {
@@ -1290,6 +1577,8 @@ pub async fn start_transfer(
         }
 
         let cancelled = is_cancelled.load(Ordering::Relaxed);
+        // إرسال آخر دفعة إكمال قبل ملخص النهاية حتى تُعلّم كل الصفوف في الواجهة
+        flush_completed(&app, &mut completed_batch);
         if structure_only && !cancelled && !structure_dirs_meta.is_empty() {
             // تطبيق التواريخ والأتريبيوت على المجلدات من العميق للأعلى عشان الأب ما يتغيرش تاريخه
             structure_dirs_meta.sort_by(|a, b| b.1.as_os_str().len().cmp(&a.1.as_os_str().len()));

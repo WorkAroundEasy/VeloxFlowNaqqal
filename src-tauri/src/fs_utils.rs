@@ -156,6 +156,7 @@ pub fn collect_removable_ancestors(item: &ScannedFile, set: &mut HashSet<PathBuf
 pub fn preserve_file_metadata(src: &Path, dst: &Path) {
     #[cfg(target_os = "windows")]
     unsafe {
+        use std::ffi::c_void;
         let src_lp = to_long_path(src);
         let dst_lp = to_long_path(dst);
         let src_w: Vec<u16> = src_lp
@@ -169,32 +170,55 @@ pub fn preserve_file_metadata(src: &Path, dst: &Path) {
             .chain(std::iter::once(0))
             .collect();
 
-        // 1. نقل التواريخ أولاً (قبل تطبيق Read-Only)
-        let h_src = CreateFileW(src_w.as_ptr(), 0x0080, 7, 0, 3, 0x0200_0000, 0);
-        if h_src != -1 {
-            let (mut c_t, mut a_t, mut w_t) = (
-                FileTime::default(),
-                FileTime::default(),
-                FileTime::default(),
-            );
-            if GetFileTime(h_src, &mut c_t, &mut a_t, &mut w_t) != 0 {
-                let h_dst = CreateFileW(dst_w.as_ptr(), 0x0100, 7, 0, 3, 0x0200_0000, 0);
-                if h_dst != -1 {
-                    SetFileTime(h_dst, &c_t, &a_t, &w_t);
-                    CloseHandle(h_dst);
-                }
-            }
-            CloseHandle(h_src);
+        let size = std::mem::size_of::<FileBasicInfo>() as u32;
+
+        // 1. قراءة التواريخ والخصائص من المصدر بنداء واحد (بدل GetFileTime + GetFileAttributesW)
+        let h_src = CreateFileW(
+            src_w.as_ptr(),
+            FILE_READ_ATTRIBUTES,
+            FILE_SHARE_ALL,
+            0,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            0,
+        );
+        if h_src == INVALID_HANDLE_VALUE {
+            return;
+        }
+        let mut info = FileBasicInfo::default();
+        let got = GetFileInformationByHandleEx(
+            h_src,
+            FILE_BASIC_INFO_CLASS,
+            &mut info as *mut FileBasicInfo as *mut c_void,
+            size,
+        );
+        CloseHandle(h_src);
+        if got == 0 {
+            return;
         }
 
-        // 2. نقل خصائص الويندوز (Hidden / Read-Only / Archive)
-        let attrs = GetFileAttributesW(src_w.as_ptr());
-        if attrs != 0xFFFF_FFFF {
-            let safe_attrs = attrs & 0x27;
-            if safe_attrs != 0 {
-                SetFileAttributesW(dst_w.as_ptr(), safe_attrs);
-            }
+        // 2. كتابة التواريخ والخصائص على الوجهة بنداء واحد (بدل SetFileTime + SetFileAttributesW)
+        info.change_time = 0; // 0 = لا تغيّر هذا الحقل
+        info.file_attributes &= 0x27; // Read-Only / Hidden / System / Archive فقط
+        let h_dst = CreateFileW(
+            dst_w.as_ptr(),
+            FILE_WRITE_ATTRIBUTES,
+            FILE_SHARE_ALL,
+            0,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            0,
+        );
+        if h_dst == INVALID_HANDLE_VALUE {
+            return;
         }
+        SetFileInformationByHandle(
+            h_dst,
+            FILE_BASIC_INFO_CLASS,
+            &info as *const FileBasicInfo as *const c_void,
+            size,
+        );
+        CloseHandle(h_dst);
     }
     #[cfg(not(target_os = "windows"))]
     let _ = (src, dst);

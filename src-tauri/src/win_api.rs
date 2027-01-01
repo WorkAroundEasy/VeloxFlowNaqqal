@@ -4,6 +4,28 @@ pub const CREATE_NO_WINDOW: u32 = 0x08000000;
 pub const MOVEFILE_REPLACE_EXISTING: u32 = 0x0000_0001;
 pub const MOVEFILE_WRITE_THROUGH: u32 = 0x0000_0008;
 
+// صلاحيات وأنماط فتح الملفات (تُستخدم عند نقل التواريخ والخصائص)
+pub const FILE_READ_ATTRIBUTES: u32 = 0x0080;
+pub const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
+pub const FILE_SHARE_ALL: u32 = 0x0000_0007;
+pub const OPEN_EXISTING: u32 = 3;
+pub const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+pub const INVALID_HANDLE_VALUE: isize = -1;
+/// FileBasicInfo من تعداد FILE_INFO_BY_HANDLE_CLASS
+pub const FILE_BASIC_INFO_CLASS: i32 = 0;
+
+/// FILE_BASIC_INFO: التواريخ الأربعة + الخصائص في نداء واحد
+#[repr(C)]
+#[derive(Default, Copy, Clone)]
+pub struct FileBasicInfo {
+    pub creation_time: i64,
+    pub last_access_time: i64,
+    pub last_write_time: i64,
+    pub change_time: i64,
+    pub file_attributes: u32,
+    pub _pad: u32,
+}
+
 #[repr(C)]
 pub struct KbdLlHookStruct {
     pub vk_code: u32,
@@ -151,6 +173,18 @@ unsafe extern "system" {
         lpLastWriteTime: *const FileTime,
     ) -> i32;
     pub fn CloseHandle(hObject: isize) -> i32;
+    pub fn GetFileInformationByHandleEx(
+        hFile: isize,
+        FileInformationClass: i32,
+        lpFileInformation: *mut std::ffi::c_void,
+        dwBufferSize: u32,
+    ) -> i32;
+    pub fn SetFileInformationByHandle(
+        hFile: isize,
+        FileInformationClass: i32,
+        lpFileInformation: *const std::ffi::c_void,
+        dwBufferSize: u32,
+    ) -> i32;
     pub fn CreateNamedPipeW(
         lpName: *const u16,
         dwOpenMode: u32,

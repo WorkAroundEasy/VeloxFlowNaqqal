@@ -2308,6 +2308,20 @@ listen("file-completed", (e) => {
   const row = tbody.querySelector(`tr[data-id="${e.payload}"]`);
   if (row) { row.classList.remove("active"); row.classList.add("done"); const c = row.querySelector(".file-chk"); if (c) c.disabled = true; const ic = row.querySelector(".tree-cell svg"); if (ic) ic.outerHTML = ICONS.done; }
 });
+listen("files-completed", (e) => {
+  const ids = e.payload || [];
+  if (!ids.length) return;
+  const set = new Set(ids);
+  for (const id of ids) completedIds.add(id);
+  // تحديث الصفوف في مرور واحد بدل استعلام جدول لكل ملف
+  tbody.querySelectorAll("tr[data-id]").forEach((row) => {
+    if (!set.has(row.dataset.id)) return;
+    row.classList.remove("active");
+    row.classList.add("done");
+    const c = row.querySelector(".file-chk"); if (c) c.disabled = true;
+    const ic = row.querySelector(".tree-cell svg"); if (ic) ic.outerHTML = ICONS.done;
+  });
+});
 listen("file-skipped", (e) => {
   skippedIds.add(e.payload);
   const row = tbody.querySelector(`tr[data-id="${e.payload}"]`);
