@@ -7,12 +7,15 @@ The UI supports 7 languages (Arabic, English, Français, Español, Deutsch, Ру
 
 **Current version: v1.3.0** — shown in the About window and in the file properties.
 
+**Download:** [latest release](https://github.com/WorkAroundEasy/VeloxFlowNaqqal/releases/latest)
+
 ## Running it
 
-1. Download `velox-flow.exe` from this folder (7,713,280 bytes).
+1. Download `velox-flow.exe` from the [Releases page](https://github.com/WorkAroundEasy/VeloxFlowNaqqal/releases/latest) (7,713,280 bytes; its SHA-256 is in the release notes).
 2. Run it from anywhere (a normal folder or a flash drive) — no installation needed.
 3. The only requirement: WebView2 Runtime (already present on up-to-date Windows 10/11; if missing, Microsoft's message includes a download link).
 4. First try: "Files" → pick 2–3 files → choose the destination → "Copy" → "Start Transfer".
+5. The exe is not code-signed, so Windows may show a SmartScreen warning on first run: click **More info** → **Run anyway**.
 
 ## What is in this version
 
@@ -88,9 +91,16 @@ The UI supports 7 languages (Arabic, English, Français, Español, Deutsch, Ру
 
 ## Source
 
-This build was delivered as an exe without a source archive. Inside the exe are the full frontend files:
-`index.html`, `main.js`, `locales.js`, `report.js`, `pulse.js`, `utils.js`, `styles.css`,
-and the transfer engine is written in Rust (crate `fast_transfer_v2_lib`) on Tauri 2.
+The complete source for 1.3.0 is in this repository on `main` (from commit `3f1f8f4` onward).
+Note: the `v1.3.0` tag itself was created before the source was added, so the source zip offered on that release page is still the 1.0.0 tree. The next release will carry its source at its own tag.
+
+- `src/` — the frontend: plain HTML, CSS and JavaScript, no bundler and no build step.
+- `src-tauri/` — the transfer engine in Rust (crate `fast_transfer_v2_lib`) on Tauri 2:
+  - `transfer.rs` — the transfer loop, conflict and error policies, parallel copy, post-copy verification.
+  - `fs_utils.rs` — free-space checks, long paths, checksums (CRC32/SHA-256), transfer history and reports.
+  - `win_integration.rs` — Windows integration: Explorer context menu, run at startup, Ctrl+V interception.
+  - `ipc.rs` — single instance and receiving paths from Windows.
+  - `models.rs` — the types shared between Rust and the frontend.
 
 ## Building from source
 
@@ -100,9 +110,18 @@ The project is Tauri 2 + Rust. Building needs Rust stable, Microsoft C++ Build T
 cargo tauri build
 ```
 
+## Known limitations
+
+- No resume after a cancel or a restart (pause and resume work during a run).
+- The exe is not code-signed, so SmartScreen may warn on first run (see step 5 above).
+- Requires the WebView2 runtime (present by default on Windows 11 and current Windows 10).
+- One instance only: opening the app again forwards the files to the running copy.
+- It never asks for administrator rights, so it cannot touch files or folders that need elevation.
+
 ## Notes
 
-- Current version v1.3.0 (FileVersion and ProductVersion in the exe).
+- Current version v1.3.0 (FileVersion and ProductVersion in the exe). Bumping a version: see `RELEASING.md`.
 - Default reports in `%LOCALAPPDATA%\VeloxFlow\Logs`, and transfer history in `history.json`.
 - Crashes are recorded in `crash.log`.
-- The older version v0.3.1 (Naql.exe) is kept in `archive/`.
+- The app is portable, but enabling Windows integration writes per-user keys in `HKCU` (context menu, `.velox` association, run at startup) and data in `%LOCALAPPDATA%\VeloxFlow`. Turning integration off in Settings removes the registry keys it added.
+- No telemetry, no auto-update, no network requests from the app itself; the GitHub and Facebook links open in your browser when you click them.
