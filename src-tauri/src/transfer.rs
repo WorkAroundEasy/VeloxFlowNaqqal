@@ -236,7 +236,7 @@ pub async fn start_transfer(
             }
 
             let item = match {
-                let mut q = queue.lock().unwrap();
+                let mut q = queue.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 q.pop_front()
             } {
                 Some(it) => it,
